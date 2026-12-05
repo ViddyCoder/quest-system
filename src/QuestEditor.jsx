@@ -324,28 +324,9 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
     document.getElementById(`item-${activeStop.id}`)?.focus({ preventScroll: true });
   }
 
+  // Renaming an item keeps every blocker as written; regenerate or edit them by hand if needed.
   function handleItemChange(cardId, item) {
-    setCards((current) => {
-      const index = current.findIndex((card) => card.id === cardId);
-      if (index < 0) {
-        return current;
-      }
-
-      const updatedCards = [...current];
-      const previousIndex = (index - 1 + updatedCards.length) % updatedCards.length;
-      updatedCards[index] = {
-        ...updatedCards[index],
-        item,
-        blocker: "",
-        blockerError: "",
-      };
-      updatedCards[previousIndex] = {
-        ...updatedCards[previousIndex],
-        blocker: "",
-        blockerError: "",
-      };
-      return updatedCards;
-    });
+    updateCard(cardId, { item });
   }
 
   async function handleSuggestSetting(card) {
