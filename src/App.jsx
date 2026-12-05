@@ -212,30 +212,25 @@ export default function App() {
 
   function handleInsertItem(event, index) {
     event.preventDefault();
-    const item = newItemInput.trim();
-    if (!item) {
+    const items = newItemInput
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (items.length === 0) {
       return;
     }
 
-    const updatedCards = [...cards];
-
     generationRef.current += 1;
-    const insertedCard = {
-      id: `${generationRef.current}-insert`,
-      item,
-      setting: "",
-      settingLoading: false,
-      settingError: "",
-      blocker: "",
-      blockerLoading: false,
-      blockerError: "",
-      notes: "",
-    };
-    updatedCards.splice(index + 1, 0, insertedCard);
+    const insertedCards = toCards(
+      items.map((item) => ({ item })),
+      `${generationRef.current}-insert`,
+    );
+    const updatedCards = [...cards];
+    updatedCards.splice(index + 1, 0, ...insertedCards);
 
     setCards(updatedCards);
     setActiveStopIndex((current) =>
-      current < 0 ? 0 : current > index ? current + 1 : current,
+      current < 0 ? 0 : current > index ? current + insertedCards.length : current,
     );
     setInsertAfterId("");
     setNewItemInput("");
@@ -646,13 +641,15 @@ export default function App() {
                           onSubmit={(event) => handleInsertItem(event, index)}
                         >
                           <label htmlFor={`new-item-${card.id}`}>
-                            New item after {card.item}
+                            New items after {card.item}
                           </label>
                           <div className="insert-form-row">
                             <input
                               id={`new-item-${card.id}`}
                               value={newItemInput}
                               onChange={(event) => setNewItemInput(event.target.value)}
+                              placeholder="lantern, rope, key…"
+                              aria-describedby={`new-item-hint-${card.id}`}
                               autoFocus
                               required
                             />
@@ -674,6 +671,9 @@ export default function App() {
                               Cancel
                             </button>
                           </div>
+                          <p className="insert-hint" id={`new-item-hint-${card.id}`}>
+                            Separate items with commas to add several stops in order.
+                          </p>
                         </form>
                       )}
                     </div>

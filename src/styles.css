@@ -515,6 +515,12 @@ h1 {
   padding: 0 14px;
 }
 
+.insert-hint {
+  margin: 7px 0 0;
+  color: #828a7b;
+  font-size: 0.74rem;
+}
+
 .insert-button {
   min-height: 36px;
   margin-top: 13px;
