@@ -6,7 +6,7 @@ import {
   faFileImport,
   faPen,
   faPlus,
-  faXmark,
+  faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
 import defaultQuestMarkdown from "../saved-quest.md?raw";
 import {
@@ -329,27 +329,15 @@ export default function App() {
                   {quest.name}
                 </button>
                 {isActive && (
-                  <>
-                    <button
-                      className="quest-tab-icon"
-                      type="button"
-                      aria-label={`Rename ${quest.name}`}
-                      title="Rename quest"
-                      onClick={() => startRenamingTab(quest)}
-                    >
-                      <FontAwesomeIcon icon={faPen} />
-                    </button>
-                    <button
-                      className="quest-tab-icon"
-                      type="button"
-                      aria-label={`Delete ${quest.name}`}
-                      title="Delete quest"
-                      disabled={quests.length < 2 || isQuestBusy(quest)}
-                      onClick={() => handleDeleteQuest(quest)}
-                    >
-                      <FontAwesomeIcon icon={faXmark} />
-                    </button>
-                  </>
+                  <button
+                    className="quest-tab-icon"
+                    type="button"
+                    aria-label={`Rename ${quest.name}`}
+                    title="Rename quest"
+                    onClick={() => startRenamingTab(quest)}
+                  >
+                    <FontAwesomeIcon icon={faPen} />
+                  </button>
                 )}
               </div>
             );
@@ -381,6 +369,23 @@ export default function App() {
           updateQuest={updateQuest}
           fileControls={fileControls}
         />
+
+        <footer className="quest-danger-zone">
+          <button
+            className="delete-quest-button"
+            type="button"
+            disabled={quests.length < 2 || isQuestBusy(activeQuest)}
+            onClick={() => handleDeleteQuest(activeQuest)}
+          >
+            <FontAwesomeIcon icon={faTrashCan} />
+            Delete quest
+          </button>
+          <span>
+            {quests.length < 2
+              ? "The only quest can't be deleted. Add another quest first."
+              : `Removes "${activeQuest.name}" with its map and route.`}
+          </span>
+        </footer>
       </div>
     </main>
   );

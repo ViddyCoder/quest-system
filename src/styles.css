@@ -676,6 +676,43 @@ h1 {
   font-size: 0.84rem;
 }
 
+.quest-danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid #dce1d4;
+}
+
+.quest-danger-zone > span {
+  color: #828a7b;
+  font-size: 0.76rem;
+}
+
+.delete-quest-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #d9b4ab;
+  border-radius: 8px;
+  color: #9a3e34;
+  background: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.delete-quest-button:hover:not(:disabled) {
+  background: #f6ebe7;
+}
+
+.delete-quest-button:disabled {
+  cursor: default;
+}
+
 .secondary-button {
   border: 1px solid #cbd2c2;
   border-radius: 8px;
