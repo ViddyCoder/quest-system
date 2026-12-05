@@ -976,24 +976,24 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                           )}
                         </button>
                       )}
-                      {(card.blocker || !LLM_ENABLED) && (
-                        <div className="blocker-result" aria-live="polite">
-                          <span>BLOCKER</span>
-                          <textarea
-                            autoComplete="off"
-                            className="blocker-editor"
-                            aria-label={`Blocker for ${card.item}`}
-                            value={card.blocker}
-                            onChange={(event) => {
-                              updateCard(card.id, { blocker: event.target.value });
-                            }}
-                            rows={3}
-                          />
-                          <small>
-                            Cleared by next item: <strong>{nextCard.item}</strong>
-                          </small>
-                        </div>
-                      )}
+                      <div className="blocker-result">
+                        <span>BLOCKER</span>
+                        <textarea
+                          autoComplete="off"
+                          className="blocker-editor"
+                          aria-label={`Blocker for ${card.item || `stop ${index + 1}`}`}
+                          value={card.blocker}
+                          onChange={(event) => {
+                            updateCard(card.id, { blocker: event.target.value });
+                          }}
+                          placeholder={`What stands in the way of the ${card.item.trim() || "item"}, and how does the ${nextCard.item.trim() || "next item"} clear it?`}
+                          disabled={card.blockerLoading}
+                          rows={3}
+                        />
+                        <small>
+                          Cleared by next item: <strong>{nextCard.item || "—"}</strong>
+                        </small>
+                      </div>
                       {card.blockerError && (
                         <p className="inline-error" role="alert">
                           {card.blockerError}
