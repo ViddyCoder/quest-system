@@ -5,6 +5,7 @@ import {
   faCheck,
   faChevronLeft,
   faChevronRight,
+  faMagnifyingGlass,
   faPen,
   faPlus,
   faWandMagicSparkles,
@@ -12,6 +13,38 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { LLM_ENABLED } from "./features";
 import { isValidMap } from "./questMarkdown";
+
+const SNIPPET_RADIUS = 40;
+
+// Splits text into plain and matching parts so matches can be wrapped in <mark>.
+function highlight(text, query) {
+  const lower = text.toLowerCase();
+  const parts = [];
+  let from = 0;
+  let at = lower.indexOf(query, from);
+
+  while (at >= 0) {
+    if (at > from) {
+      parts.push(text.slice(from, at));
+    }
+    parts.push(<mark key={at}>{text.slice(at, at + query.length)}</mark>);
+    from = at + query.length;
+    at = lower.indexOf(query, from);
+  }
+
+  if (from < text.length) {
+    parts.push(text.slice(from));
+  }
+  return parts;
+}
+
+// Returns the part of the notes around the first match, trimmed with ellipses.
+function notesSnippet(notes, query) {
+  const at = notes.toLowerCase().indexOf(query);
+  const start = Math.max(0, at - SNIPPET_RADIUS);
+  const end = Math.min(notes.length, at + query.length + SNIPPET_RADIUS);
+  return `${start > 0 ? "…" : ""}${notes.slice(start, end).replace(/\s+/g, " ")}${end < notes.length ? "…" : ""}`;
+}
 
 const EMPTY_STOP = { item: "", setting: "", blocker: "", notes: "" };
 let nextCardId = 0;
@@ -57,6 +90,8 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
   const [activeStopIndex, setActiveStopIndex] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef(null);
   const [selectedCellIndex, setSelectedCellIndex] = useState(-1);
   const [editingCellIndex, setEditingCellIndex] = useState(-1);
   const [cellNameInput, setCellNameInput] = useState("");
@@ -341,6 +376,21 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   }
 
   const activeStop = cards[activeStopIndex] || null;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const searchResults = normalizedQuery
+    ? cards
+        .map((card, index) => ({ card, index }))
+        .filter(
+          ({ card }) =>
+            card.item.toLowerCase().includes(normalizedQuery) ||
+            (card.notes || "").toLowerCase().includes(normalizedQuery),
+        )
+    : [];
+
+  function clearSearch() {
+    setSearchQuery("");
+    searchInputRef.current?.focus();
+  }
 
   return (
     <>
@@ -610,6 +660,88 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
           <p className="navigation-empty">
             Add a stop or import a quest file to navigate its stops.
           </p>
+        )}
+      </section>
+
+      <section className="search-panel" aria-label="Search stops">
+        <div className="route-search" role="search">
+          <FontAwesomeIcon className="route-search-icon" icon={faMagnifyingGlass} />
+          <input
+            ref={searchInputRef}
+            className="route-search-input"
+            type="text"
+            autoComplete="off"
+            aria-label="Search items and notes"
+            aria-controls={`search-results-${questId}`}
+            placeholder="Search items and notes…"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && searchQuery) {
+                clearSearch();
+              }
+            }}
+          />
+          {searchQuery && (
+            <button
+              className="route-search-clear"
+              type="button"
+              aria-label="Clear search"
+              title="Clear search"
+              onClick={clearSearch}
+            >
+              <FontAwesomeIcon icon={faXmark} />
+            </button>
+          )}
+        </div>
+        {normalizedQuery && (
+          <div
+            className="search-results"
+            id={`search-results-${questId}`}
+            aria-live="polite"
+          >
+            <p className="search-results-count">
+              {searchResults.length === 0
+                ? "No stops match."
+                : `${searchResults.length} ${searchResults.length === 1 ? "stop matches" : "stops match"}`}
+            </p>
+            {searchResults.length > 0 && (
+              <ul className="search-results-list">
+                {searchResults.map(({ card, index }) => {
+                  const notes = card.notes || "";
+                  const notesMatch = notes.toLowerCase().includes(normalizedQuery);
+
+                  return (
+                    <li key={card.id}>
+                      <button
+                        className={`search-result${index === activeStopIndex ? " is-active" : ""}`}
+                        type="button"
+                        aria-current={index === activeStopIndex ? "true" : undefined}
+                        onClick={() => setActiveStopIndex(index)}
+                      >
+                        <span className="search-result-stop">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        <span className="search-result-body">
+                          <span className="search-result-item">
+                            {card.item ? highlight(card.item, normalizedQuery) : "Unnamed item"}
+                            {card.setting && (
+                              <span className="search-result-setting"> · {card.setting}</span>
+                            )}
+                          </span>
+                          {notesMatch && (
+                            <span className="search-result-notes">
+                              {highlight(notesSnippet(notes, normalizedQuery), normalizedQuery)}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         )}
       </section>
 

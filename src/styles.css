@@ -364,6 +364,154 @@ h1 {
   background: rgba(255, 255, 255, 0.74);
 }
 
+.search-panel {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #d5d9cd;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.route-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.route-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #828a7b;
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.route-search-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 38px 0 34px;
+  border: 1px solid #cbd2c2;
+  border-radius: 9px;
+  color: #252b25;
+  background: #fff;
+  font-size: 0.84rem;
+}
+
+.route-search-input:focus {
+  outline: 3px solid rgba(95, 121, 67, 0.16);
+  border-color: #758d61;
+}
+
+.route-search-clear {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #77806d;
+  background: transparent;
+  font-size: 0.85rem;
+}
+
+.route-search-clear:hover {
+  color: #34402c;
+  background: #f3f6ef;
+}
+
+.search-results {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #dce1d4;
+  border-radius: 10px;
+  background: #f8f9f4;
+}
+
+.search-results-count {
+  margin: 0;
+  color: #77806d;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.search-results-list {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.search-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+}
+
+.search-result:hover {
+  background: #fff;
+}
+
+.search-result.is-active {
+  border-color: #9aab89;
+  background: #e8efe0;
+}
+
+.search-result-stop {
+  flex: none;
+  color: #77806d;
+  font-size: 0.72rem;
+  font-weight: 850;
+  line-height: 1.6;
+}
+
+.search-result-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.search-result-item {
+  color: #34402c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.search-result-setting {
+  color: #828a7b;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.search-result-notes {
+  color: #66705e;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.search-results mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  color: inherit;
+  background: #f1e3a6;
+}
+
 .route-navigation-buttons {
   display: flex;
   gap: 7px;
