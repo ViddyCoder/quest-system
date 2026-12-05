@@ -141,6 +141,19 @@ export default function App() {
     }
   }
 
+  function handleEditActiveStop() {
+    if (!activeStop) {
+      return;
+    }
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`stop-${activeStop.id}`)?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+    document.getElementById(`item-${activeStop.id}`)?.focus({ preventScroll: true });
+  }
+
   function handleItemChange(index, item) {
     const updatedCards = cards.map((card) => ({ ...card }));
     const previousIndex = (index - 1 + updatedCards.length) % updatedCards.length;
@@ -352,6 +365,14 @@ export default function App() {
             >
               Next
             </button>
+            <button
+              className="navigation-button"
+              type="button"
+              disabled={!activeStop}
+              onClick={handleEditActiveStop}
+            >
+              Edit
+            </button>
           </div>
           {activeStop ? (
             <div className="active-stop-summary" aria-live="polite">
@@ -470,7 +491,7 @@ export default function App() {
                 const nextCard = cards[(index + 1) % cards.length];
 
                 return (
-                  <article className="stop-card" key={card.id}>
+                  <article className="stop-card" id={`stop-${card.id}`} key={card.id}>
                     <button
                       className="delete-stop-button"
                       type="button"

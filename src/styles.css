@@ -397,6 +397,7 @@ h1 {
 
 .stop-card {
   position: relative;
+  scroll-margin-top: 16px;
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
   gap: 18px;
@@ -715,7 +716,7 @@ h1 {
 
   .route-navigation-buttons {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .active-stop-summary {
