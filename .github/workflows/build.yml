@@ -1,5 +1,6 @@
 # Builds the editor as a static site (no LLM features) and saves it as the "site" artifact.
-# Runs on every push and pull request; deploy.yml publishes successful builds of main.
+# Runs on pushes to main and on pull requests; deploy.yml then publishes builds of main.
+# Running it by hand ("Run workflow") on any branch builds and deploys that branch.
 name: Build
 
 on:
@@ -35,3 +36,14 @@ jobs:
           name: site
           path: dist
           retention-days: 7
+
+  # A manual run ("Run workflow") also deploys, from whichever branch it was run on.
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
