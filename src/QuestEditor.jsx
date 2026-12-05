@@ -673,6 +673,59 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
         </p>
       )}
 
+      {selectedCellIndex >= 0 && settings[selectedCellIndex] && (() => {
+        const location = settings[selectedCellIndex];
+        const stopsHere = cards
+          .map((card, index) => ({ card, index }))
+          .filter(({ card }) => card.setting === location);
+
+        return (
+          <section className="location-panel" aria-label={`Items in ${location}`}>
+            <div className="location-panel-heading">
+              <h3>
+                Items in this location <span>· {location}</span>
+              </h3>
+              <button
+                className="route-search-clear"
+                type="button"
+                aria-label="Close items in this location"
+                title="Close"
+                disabled={editingCellIndex >= 0}
+                onClick={() => setSelectedCellIndex(-1)}
+              >
+                <FontAwesomeIcon icon={faXmark} />
+              </button>
+            </div>
+            {stopsHere.length === 0 ? (
+              <p className="location-panel-empty">No stops are set in this location yet.</p>
+            ) : (
+              <ul className="search-results-list">
+                {stopsHere.map(({ card, index }) => (
+                  <li key={card.id}>
+                    <button
+                      className={`search-result${index === activeStopIndex ? " is-active" : ""}`}
+                      type="button"
+                      aria-current={index === activeStopIndex ? "true" : undefined}
+                      onClick={() => goToStop(index)}
+                    >
+                      <span className="search-result-stop">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="search-result-body">
+                        <span className="search-result-item">{card.item || "Unnamed item"}</span>
+                        {card.blocker && (
+                          <span className="search-result-notes">{card.blocker}</span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })()}
+
       <section className="route-navigator" aria-label="Route navigation">
         <div className="route-navigation-buttons">
           <button

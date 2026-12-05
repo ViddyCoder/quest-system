@@ -439,6 +439,45 @@ h1 {
   text-transform: uppercase;
 }
 
+.location-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #d5d9cd;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.location-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.location-panel-heading h3 {
+  margin: 0;
+  color: #414a3b;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.location-panel-heading h3 span {
+  color: #77806d;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+}
+
+.location-panel-heading .route-search-clear {
+  position: static;
+  flex: none;
+}
+
+.location-panel-empty {
+  margin: 6px 0 0;
+  color: #828a7b;
+  font-size: 0.8rem;
+}
+
 .search-results-list {
   display: grid;
   gap: 4px;
