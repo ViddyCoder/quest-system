@@ -4,6 +4,7 @@
 //
 //   # <Quest name>          (one section per quest)
 //   ## Map
+//   Setting: <what the map depicts>   (optional)
 //   - <nine settings>
 //   ## Route
 //   | Stop | Item | Setting | Blocker | Notes |
@@ -60,9 +61,16 @@ function parseMap(lines) {
   }
 
   const settings = [];
+  let mapSetting = "";
   for (const line of lines.slice(mapStart + 1)) {
     if (/^#{1,2}\s/.test(line.trim())) {
       break;
+    }
+
+    const settingLine = line.match(/^\s*Setting:\s*(.*?)\s*$/i);
+    if (settingLine) {
+      mapSetting = unescapeMarkdownCell(settingLine[1]);
+      continue;
     }
 
     const match = line.match(/^\s*[-*]\s+(.+?)\s*$/);
@@ -75,7 +83,7 @@ function parseMap(lines) {
     throw new Error("The ## Map section must contain nine distinct settings.");
   }
 
-  return settings;
+  return { settings, mapSetting };
 }
 
 function parseRoute(lines, settings) {
@@ -107,8 +115,8 @@ function parseRoute(lines, settings) {
 }
 
 function parseQuestLines(lines) {
-  const settings = parseMap(lines);
-  return { settings, cards: parseRoute(lines, settings) };
+  const { settings, mapSetting } = parseMap(lines);
+  return { mapSetting, settings, cards: parseRoute(lines, settings) };
 }
 
 /**
@@ -144,7 +152,7 @@ export function parseQuestsMarkdown(markdown) {
   });
 }
 
-function serializeQuest({ name, settings, cards }) {
+function serializeQuest({ name, mapSetting, settings, cards }) {
   const rows = cards.map(
     (card, index) =>
       `| ${index + 1} | ${escapeMarkdownCell(card.item)} | ${escapeMarkdownCell(card.setting || "")} | ${escapeMarkdownCell(card.blocker || "")} | ${escapeMarkdownCell(card.notes || "")} |`,
@@ -154,6 +162,7 @@ function serializeQuest({ name, settings, cards }) {
     `# ${name}`,
     "",
     "## Map",
+    ...(mapSetting?.trim() ? [`Setting: ${escapeMarkdownCell(mapSetting.trim())}`, ""] : []),
     ...settings.map((setting) => `- ${escapeMarkdownCell(setting)}`),
     "",
     "## Route",

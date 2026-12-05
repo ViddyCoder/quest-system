@@ -19,9 +19,17 @@ import QuestEditor, { toCards } from "./QuestEditor";
 const STORAGE_KEY = "quest-system:quest";
 let nextQuestId = 0;
 
-function toQuest({ name, settings, cards }) {
+function toQuest({ name, mapSetting = "", settings, cards }) {
   nextQuestId += 1;
-  return { id: `quest-${nextQuestId}`, name, settings, cards: toCards(cards) };
+  return {
+    id: `quest-${nextQuestId}`,
+    name,
+    mapSetting,
+    settings,
+    cards: toCards(cards),
+    layoutLoading: false,
+    layoutError: "",
+  };
 }
 
 function getDefaultSettings() {
@@ -62,7 +70,10 @@ function isNameTaken(quests, name, exceptId) {
 }
 
 function isQuestBusy(quest) {
-  return quest.cards.some((card) => card.settingLoading || card.blockerLoading);
+  return (
+    quest.layoutLoading ||
+    quest.cards.some((card) => card.settingLoading || card.blockerLoading)
+  );
 }
 
 export default function App() {

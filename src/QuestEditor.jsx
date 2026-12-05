@@ -60,8 +60,11 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   const [editingCellIndex, setEditingCellIndex] = useState(-1);
   const [cellNameInput, setCellNameInput] = useState("");
   const [cellEditError, setCellEditError] = useState("");
-  // Tracks the cell being renamed so a blur fired after Enter or Escape is ignored.
+  const [editingMapSetting, setEditingMapSetting] = useState(false);
+  const [mapSettingInput, setMapSettingInput] = useState("");
+  // Track the cell / map setting being edited so a blur fired after Enter or Escape is ignored.
   const editingCellRef = useRef(-1);
+  const editingMapSettingRef = useRef(false);
 
   function setCards(next) {
     updateQuest(questId, (current) => ({
@@ -78,9 +81,67 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   }
 
   const mapReady = isValidMap(settings);
+  const layoutLoading = Boolean(quest.layoutLoading);
   const busy =
     Boolean(insertAfterId) ||
+    layoutLoading ||
     cards.some((card) => card.settingLoading || card.blockerLoading);
+
+  function startEditingMapSetting() {
+    editingMapSettingRef.current = true;
+    setEditingMapSetting(true);
+    setMapSettingInput(quest.mapSetting || "");
+  }
+
+  function stopEditingMapSetting() {
+    editingMapSettingRef.current = false;
+    setEditingMapSetting(false);
+    setMapSettingInput("");
+  }
+
+  function handleSaveMapSetting() {
+    if (!editingMapSettingRef.current) {
+      return;
+    }
+
+    const mapSetting = mapSettingInput.trim();
+    updateQuest(questId, (current) => ({ ...current, mapSetting }));
+    stopEditingMapSetting();
+  }
+
+  // Asks the LLM for nine locations that suit the map setting. Stops keep their grid
+  // position: a stop in the old top-left cell moves to the new top-left cell.
+  async function handleSuggestLayout() {
+    const previousSettings = settings;
+    updateQuest(questId, (current) => ({ ...current, layoutLoading: true, layoutError: "" }));
+
+    try {
+      const { settings: layout } = await postJson("/api/layout", {
+        mapSetting: quest.mapSetting,
+      });
+
+      if (!isValidMap(layout)) {
+        throw new Error("The model did not return nine distinct locations.");
+      }
+
+      updateQuest(questId, (current) => ({
+        ...current,
+        layoutLoading: false,
+        settings: layout,
+        cards: current.cards.map((card) => {
+          const position = previousSettings.indexOf(card.setting);
+          return position >= 0 ? { ...card, setting: layout[position] } : card;
+        }),
+      }));
+      setSelectedCellIndex(-1);
+    } catch (error) {
+      updateQuest(questId, (current) => ({
+        ...current,
+        layoutLoading: false,
+        layoutError: error.message,
+      }));
+    }
+  }
 
   function updateCard(id, changes) {
     setCards((current) =>
@@ -282,6 +343,89 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
 
   return (
     <>
+      <section className="map-builder" aria-label="Map creation">
+        <div className="map-builder-setting">
+          <span className="map-builder-label" id={`map-setting-label-${questId}`}>
+            Map setting
+          </span>
+          {editingMapSetting ? (
+            <form
+              className="map-builder-edit"
+              autoComplete="off"
+              onSubmit={(event) => {
+                event.preventDefault();
+                handleSaveMapSetting();
+              }}
+            >
+              <input
+                autoComplete="off"
+                aria-labelledby={`map-setting-label-${questId}`}
+                value={mapSettingInput}
+                onChange={(event) => setMapSettingInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    stopEditingMapSetting();
+                  }
+                }}
+                onBlur={handleSaveMapSetting}
+                placeholder="haunted lighthouse, desert bazaar…"
+                autoFocus
+              />
+              <button
+                className="map-cell-icon-button"
+                type="submit"
+                aria-label="Save map setting"
+                title="Save"
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <FontAwesomeIcon icon={faCheck} />
+              </button>
+            </form>
+          ) : (
+            <div className="map-builder-value">
+              <strong className={quest.mapSetting ? "" : "is-empty"}>
+                {quest.mapSetting || "Not set"}
+              </strong>
+              <button
+                className="map-cell-icon-button"
+                type="button"
+                aria-label="Edit map setting"
+                title="Edit map setting"
+                disabled={layoutLoading}
+                onClick={startEditingMapSetting}
+              >
+                <FontAwesomeIcon icon={faPen} />
+              </button>
+            </div>
+          )}
+        </div>
+        <button
+          className="blocker-button suggest-layout-button"
+          type="button"
+          disabled={
+            busy || editingMapSetting || editingCellIndex >= 0 || !quest.mapSetting?.trim()
+          }
+          onClick={handleSuggestLayout}
+        >
+          {layoutLoading ? (
+            <>
+              <span className="spinner" aria-hidden="true" />
+              Suggesting layout…
+            </>
+          ) : (
+            <>
+              <FontAwesomeIcon icon={faWandMagicSparkles} />
+              Suggest Layout
+            </>
+          )}
+        </button>
+      </section>
+      {quest.layoutError && (
+        <p className="inline-error" role="alert">
+          {quest.layoutError}
+        </p>
+      )}
+
       <section className="map-panel" aria-label="Quest map">
         {settings.map((setting, index) => {
           const isActive = activeStop?.setting === setting;
@@ -547,6 +691,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                         disabled={
                           !card.item.trim() ||
                           !mapReady ||
+                          layoutLoading ||
                           card.settingLoading ||
                           card.blockerLoading
                         }
@@ -581,6 +726,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                           !card.item.trim() ||
                           !nextCard.item.trim() ||
                           card.blockerLoading ||
+                          layoutLoading ||
                           Boolean(insertAfterId)
                         }
                         onClick={() => handleGenerateBlocker(card, nextCard)}

@@ -104,6 +104,35 @@ function getBlocker(message) {
   return finalBlockers.at(-1)?.[1]?.trim() || null;
 }
 
+// Reads nine distinct location names from a reply listing one per line (numbered,
+// bulleted or plain). Falls back to a single comma-separated line.
+function getLayout(message) {
+  const content = message?.content?.trim() || "";
+  const clean = (value) =>
+    value
+      .replace(/^\s*(?:\d+\s*[.):-]|[-*•])\s*/, "")
+      .replace(/\*\*|__|`/g, "")
+      .replace(/^["'“]|["'”.]$/g, "")
+      .trim();
+
+  let names = content.split(/\r?\n/).map(clean).filter(Boolean);
+  if (names.length < 9 && names.length > 0) {
+    names = names.flatMap((line) => line.split(",")).map(clean).filter(Boolean);
+  }
+
+  const distinct = [];
+  for (const name of names) {
+    if (
+      name.length <= 40 &&
+      !distinct.some((existing) => existing.toLowerCase() === name.toLowerCase())
+    ) {
+      distinct.push(name);
+    }
+  }
+
+  return distinct.length >= 9 ? distinct.slice(0, 9) : null;
+}
+
 function apiMiddleware(handler, method = "POST") {
   return async (request, response) => {
     if (request.method !== method) {
@@ -213,6 +242,49 @@ export default defineConfig(({ mode }) => {
               }
 
               sendJson(response, 200, { blocker });
+            }),
+          );
+
+          server.middlewares.use(
+            "/api/layout",
+            apiMiddleware(async (request, response) => {
+              const { mapSetting } = await readJson(request);
+              if (typeof mapSetting !== "string" || !mapSetting.trim()) {
+                sendJson(response, 400, { error: "A map setting is required" });
+                return;
+              }
+
+              const message = await requestCompletion(
+                bionicBaseUrl,
+                bionicApiKey,
+                [
+                  {
+                    role: "system",
+                    content:
+                      "You design maps for adventure quests. Given a map's setting, lay out a 3 x 3 grid " +
+                      "of nine distinct locations found in that setting. Neighbouring cells should make " +
+                      "sense next to each other. Give each location a short name of one to three words. " +
+                      "Reply with exactly nine lines, one location name per line, in reading order " +
+                      "(top-left to bottom-right), with no numbering and no explanation.",
+                  },
+                  {
+                    role: "user",
+                    content: `Map setting: ${mapSetting.trim()}`,
+                  },
+                ],
+                3000,
+              );
+              const settings = getLayout(message);
+
+              if (!settings) {
+                sendJson(response, 502, {
+                  error:
+                    "The model did not return nine distinct locations. Try suggesting a layout again.",
+                });
+                return;
+              }
+
+              sendJson(response, 200, { settings });
             }),
           );
         },

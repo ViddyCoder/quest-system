@@ -179,6 +179,78 @@ h1 {
   background: #f3f6ef;
 }
 
+.map-builder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid #d5d9cd;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.map-builder-setting {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 220px;
+}
+
+.map-builder-label {
+  color: #77806d;
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.map-builder-value,
+.map-builder-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.map-builder-value strong {
+  min-width: 0;
+  color: #34402c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.1rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.map-builder-value strong.is-empty {
+  color: #9aa190;
+  font-style: italic;
+}
+
+.map-builder-edit input {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #9aab89;
+  border-radius: 8px;
+  color: #252b25;
+  background: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1rem;
+}
+
+.map-builder-edit input:focus {
+  outline: 3px solid rgba(95, 121, 67, 0.16);
+}
+
+.suggest-layout-button {
+  flex: none;
+}
+
 .map-panel {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
