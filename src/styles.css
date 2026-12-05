@@ -497,6 +497,9 @@ h1 {
 }
 
 .suggest-setting-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex: none;
   padding: 0 14px;
 }
@@ -567,9 +570,34 @@ h1 {
 }
 
 .blocker-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 40px;
   padding: 0 15px;
   font-size: 0.79rem;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
 }
 
 .blocker-result {

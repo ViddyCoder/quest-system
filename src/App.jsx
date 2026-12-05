@@ -538,7 +538,14 @@ export default function App() {
                           }
                           onClick={() => handleSuggestSetting(card)}
                         >
-                          {card.settingLoading ? "Suggesting…" : "Suggest setting"}
+                          {card.settingLoading ? (
+                            <>
+                              <span className="spinner" aria-hidden="true" />
+                              Suggesting…
+                            </>
+                          ) : (
+                            "Suggest setting"
+                          )}
                         </button>
                       </div>
 
@@ -561,9 +568,12 @@ export default function App() {
                           }
                           onClick={() => handleGenerateBlocker(card, nextCard)}
                         >
-                          {card.blockerLoading
-                            ? "Generating blocker…"
-                            : card.blocker
+                          {card.blockerLoading ? (
+                            <>
+                              <span className="spinner" aria-hidden="true" />
+                              Generating blocker…
+                            </>
+                          ) : card.blocker
                               ? "Regenerate blocker"
                               : "Generate Blocker"}
                         </button>
