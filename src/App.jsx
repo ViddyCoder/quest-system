@@ -8,8 +8,11 @@ import {
 
 const STORAGE_KEY = "quest-system:quest";
 
+const EMPTY_STOP = { item: "", setting: "", blocker: "", notes: "" };
+
+// Converts parsed stops into editable cards; a quest with no stops starts with one empty card.
 function toCards(stops, generation) {
-  return stops.map((stop, index) => ({
+  return (stops.length > 0 ? stops : [EMPTY_STOP]).map((stop, index) => ({
     id: `${generation}-${index}`,
     item: stop.item,
     setting: stop.setting || "",
@@ -72,25 +75,18 @@ export default function App() {
   const [settings, setSettings] = useState(initialQuest.settings);
   const [mapError, setMapError] = useState(initialQuest.error);
   const [cards, setCards] = useState(() => toCards(initialQuest.cards, 0));
-  const [itemsInput, setItemsInput] = useState(() =>
-    initialQuest.cards.map((card) => card.item).join(", "),
-  );
-  const [placing, setPlacing] = useState(false);
   const [fileMessage, setFileMessage] = useState("");
   const [fileError, setFileError] = useState("");
   const [storageError, setStorageError] = useState("");
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
-  const [activeStopIndex, setActiveStopIndex] = useState(
-    initialQuest.cards.length > 0 ? 0 : -1,
-  );
+  const [activeStopIndex, setActiveStopIndex] = useState(0);
   const [expandedNotesId, setExpandedNotesId] = useState("");
   const generationRef = useRef(0);
   const importInputRef = useRef(null);
 
   const mapReady = isValidMap(settings);
   const busy =
-    placing ||
     Boolean(insertAfterId) ||
     cards.some((card) => card.settingLoading || card.blockerLoading);
 
@@ -131,10 +127,9 @@ export default function App() {
     };
 
     setCards(updatedCards);
-    setItemsInput(updatedCards.map((card) => card.item).join(", "));
   }
 
-  async function assignSetting(card) {
+  async function handleSuggestSetting(card) {
     updateCard(card.id, { settingLoading: true, settingError: "" });
 
     try {
@@ -147,47 +142,17 @@ export default function App() {
         throw new Error("The model did not select a setting from the map.");
       }
 
-      updateCard(card.id, { setting, settingLoading: false });
+      updateCard(card.id, {
+        setting,
+        settingLoading: false,
+        blocker: card.setting === setting ? card.blocker : "",
+        blockerError: "",
+      });
     } catch (error) {
       updateCard(card.id, {
         settingLoading: false,
         settingError: error.message,
       });
-    }
-  }
-
-  async function handleGeneratePlacement(event) {
-    event.preventDefault();
-    const items = itemsInput
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
-
-    if (items.length === 0 || placing || settings.length !== 9) {
-      return;
-    }
-
-    generationRef.current += 1;
-    const generation = generationRef.current;
-    const nextCards = items.map((item, index) => ({
-      id: `${generation}-${index}`,
-      item,
-      setting: "",
-      settingLoading: true,
-      settingError: "",
-      blocker: "",
-      blockerLoading: false,
-      blockerError: "",
-      notes: "",
-    }));
-
-    setCards(nextCards);
-    setActiveStopIndex(0);
-    setPlacing(true);
-    await Promise.all(nextCards.map((card) => assignSetting(card)));
-
-    if (generationRef.current === generation) {
-      setPlacing(false);
     }
   }
 
@@ -214,7 +179,7 @@ export default function App() {
     }
   }
 
-  async function handleInsertItem(event, index) {
+  function handleInsertItem(event, index) {
     event.preventDefault();
     const item = newItemInput.trim();
     if (!item) {
@@ -233,7 +198,7 @@ export default function App() {
       id: `${generationRef.current}-insert`,
       item,
       setting: "",
-      settingLoading: true,
+      settingLoading: false,
       settingError: "",
       blocker: "",
       blockerLoading: false,
@@ -246,10 +211,8 @@ export default function App() {
     setActiveStopIndex((current) =>
       current < 0 ? 0 : current > index ? current + 1 : current,
     );
-    setItemsInput(updatedCards.map((card) => card.item).join(", "));
     setInsertAfterId("");
     setNewItemInput("");
-    await assignSetting(insertedCard);
   }
 
   function handleExportQuest() {
@@ -289,8 +252,7 @@ export default function App() {
       setSettings(importedSettings);
       setMapError("");
       setCards(restoredCards);
-      setActiveStopIndex(restoredCards.length > 0 ? 0 : -1);
-      setItemsInput(restoredCards.map((card) => card.item).join(", "));
+      setActiveStopIndex(0);
       setInsertAfterId("");
       setNewItemInput("");
       setExpandedNotesId("");
@@ -425,32 +387,10 @@ export default function App() {
             </div>
           ) : (
             <p className="navigation-empty">
-              Generate a route or import a quest file to navigate its stops.
+              Add a stop or import a quest file to navigate its stops.
             </p>
           )}
         </section>
-
-        <form className="items-form" onSubmit={handleGeneratePlacement}>
-          <label htmlFor="items">Your items, in route order</label>
-          <div className="input-row">
-            <input
-              id="items"
-              value={itemsInput}
-              onChange={(event) => setItemsInput(event.target.value)}
-              placeholder="broom, blueberry, candle..."
-              required
-            />
-            <button
-              type="submit"
-              disabled={busy || !mapReady}
-            >
-              {placing ? "Finding settings…" : "Generate placement"}
-            </button>
-          </div>
-          <p className="field-hint">
-            Separate items with commas. Each item is matched to one map setting.
-          </p>
-        </form>
 
         <div className="load-controls">
           <button
@@ -517,7 +457,6 @@ export default function App() {
                         onChange={(event) => handleItemChange(index, event.target.value)}
                         required
                         disabled={
-                          placing ||
                           cards.some(
                             (currentCard) =>
                               currentCard.settingLoading || currentCard.blockerLoading,
@@ -552,15 +491,19 @@ export default function App() {
                             </option>
                           ))}
                         </select>
-                        {card.settingError && (
-                          <button
-                            className="secondary-button retry-button"
-                            type="button"
-                            onClick={() => assignSetting(card)}
-                          >
-                            Retry
-                          </button>
-                        )}
+                        <button
+                          className="secondary-button suggest-setting-button"
+                          type="button"
+                          disabled={
+                            !card.item.trim() ||
+                            !mapReady ||
+                            card.settingLoading ||
+                            card.blockerLoading
+                          }
+                          onClick={() => handleSuggestSetting(card)}
+                        >
+                          {card.settingLoading ? "Suggesting…" : "Suggest setting"}
+                        </button>
                       </div>
 
                       {card.settingError && (
@@ -629,7 +572,6 @@ export default function App() {
                         className="secondary-button insert-button"
                         type="button"
                         disabled={
-                          placing ||
                           !card.item.trim() ||
                           Boolean(insertAfterId && insertAfterId !== card.id) ||
                           cards.some(

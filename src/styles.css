@@ -272,15 +272,6 @@ h1 {
   font-size: 0.8rem;
 }
 
-.items-form {
-  margin-top: 25px;
-  padding: 22px;
-  border: 1px solid #d5d9cd;
-  border-radius: 16px;
-  background: #fff;
-}
-
-.items-form > label,
 .setting-label {
   display: block;
   margin-bottom: 9px;
@@ -289,12 +280,6 @@ h1 {
   font-weight: 800;
 }
 
-.input-row {
-  display: flex;
-  gap: 10px;
-}
-
-.input-row input,
 .setting-row select {
   min-width: 0;
   border: 1px solid #cbd2c2;
@@ -303,19 +288,11 @@ h1 {
   background: #fff;
 }
 
-.input-row input {
-  flex: 1;
-  min-height: 48px;
-  padding: 0 14px;
-}
-
-.input-row input:focus,
 .setting-row select:focus {
   outline: 3px solid rgba(95, 121, 67, 0.16);
   border-color: #758d61;
 }
 
-.input-row button,
 .blocker-button {
   border: 0;
   border-radius: 9px;
@@ -325,27 +302,15 @@ h1 {
   font-weight: 800;
 }
 
-.input-row button {
-  min-height: 48px;
-  padding: 0 18px;
-}
-
-.input-row button:hover,
 .blocker-button:hover:not(:disabled) {
   background: #425636;
-}
-
-.field-hint {
-  margin: 9px 0 0;
-  color: #828a7b;
-  font-size: 0.76rem;
 }
 
 .load-controls {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 14px 0 0;
+  margin: 25px 0 0;
 }
 
 .load-button {
@@ -508,7 +473,8 @@ h1 {
   font-weight: 800;
 }
 
-.retry-button {
+.suggest-setting-button {
+  flex: none;
   padding: 0 14px;
 }
 
@@ -688,14 +654,6 @@ h1 {
     padding: 11px 0 0;
     border-top: 1px solid #dce1d4;
     border-left: 0;
-  }
-
-  .items-form {
-    padding: 18px;
-  }
-
-  .input-row {
-    flex-direction: column;
   }
 
   .stop-card {
