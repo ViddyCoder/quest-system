@@ -20,6 +20,23 @@ const PAGE_SIZE_KEY = "quest-system:stops-per-page";
 const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 0]; // 0 shows every stop on one page
 const DEFAULT_PAGE_SIZE = 10;
 
+// The navigator's current stop for each quest, keyed by quest name: { [name]: stopIndex }.
+const ACTIVE_STOPS_KEY = "quest-system:active-stops";
+
+function readActiveStops() {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(ACTIVE_STOPS_KEY) || "{}");
+    return stored && typeof stored === "object" ? stored : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadActiveStop(quest) {
+  const index = readActiveStops()[quest.name];
+  return Number.isInteger(index) && index >= 0 && index < quest.cards.length ? index : 0;
+}
+
 function loadPageSize() {
   try {
     const stored = window.localStorage.getItem(PAGE_SIZE_KEY);
@@ -103,9 +120,11 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   const { id: questId, settings, cards } = quest;
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
-  const [activeStopIndex, setActiveStopIndex] = useState(0);
+  const [activeStopIndex, setActiveStopIndex] = useState(() => loadActiveStop(quest));
   const [pageSize, setPageSize] = useState(loadPageSize);
-  const [currentPage, setCurrentPage] = useState(0);
+  const [currentPage, setCurrentPage] = useState(() =>
+    pageSize ? Math.floor(activeStopIndex / pageSize) : 0,
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef(null);
   const [selectedCellIndex, setSelectedCellIndex] = useState(-1);
@@ -423,6 +442,18 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
     }
   }, [pageSize]);
 
+  // Remember the navigator's stop so a reload (or returning to this tab) reopens it.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        ACTIVE_STOPS_KEY,
+        JSON.stringify({ ...readActiveStops(), [quest.name]: activeStopIndex }),
+      );
+    } catch {
+      // Remembering the stop is optional; ignore storage failures.
+    }
+  }, [quest.name, activeStopIndex]);
+
   function renderPager(placement) {
     const first = cards.length === 0 ? 0 : pageStart + 1;
     const last = pageStart + pageCards.length;
@@ -496,7 +527,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
       <section className="map-builder" aria-label="Map creation">
         <div className="map-builder-setting">
           <span className="map-builder-label" id={`map-setting-label-${questId}`}>
-            Map setting
+            Map
           </span>
           {editingMapSetting ? (
             <form

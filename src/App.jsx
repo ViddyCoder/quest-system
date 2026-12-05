@@ -288,9 +288,7 @@ export default function App() {
         <header className="page-header">
           <div>
             <p className="eyebrow">The Quest System</p>
-            <h1>Build your route</h1>
           </div>
-          <span className="map-label">3 × 3 permanent map</span>
         </header>
 
         <nav className="quest-tabs" aria-label="Quests">
@@ -319,7 +317,7 @@ export default function App() {
         <section className="map-builder quest-name-panel" aria-label="Quest name">
           <div className="map-builder-setting">
             <span className="map-builder-label" id="quest-name-label">
-              Quest name
+              Quest
             </span>
             {editingTabId === activeQuest.id ? (
               <form
