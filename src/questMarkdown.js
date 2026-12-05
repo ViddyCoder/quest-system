@@ -2,7 +2,7 @@
 //
 //   Saved: <timestamp>
 //
-//   # <Map name>            (one section per map)
+//   # <Quest name>          (one section per quest)
 //   ## Map
 //   - <nine settings>
 //   ## Route
@@ -112,9 +112,9 @@ function parseQuestLines(lines) {
 }
 
 /**
- * Parses quest Markdown into `[{ name, settings, cards }]`, one entry per map.
- * Each map is a `# Name` section holding `## Map` and `## Route`; a file with no
- * `#` heading is read as a single map. Throws on invalid input.
+ * Parses quest Markdown into `[{ name, settings, cards }]`, one entry per quest.
+ * Each quest is a `# Name` section holding `## Map` and `## Route`; a file with no
+ * `#` heading is read as a single quest. Throws on invalid input.
  */
 export function parseQuestsMarkdown(markdown) {
   const lines = String(markdown).split(/\r?\n/);
@@ -130,7 +130,7 @@ export function parseQuestsMarkdown(markdown) {
   }
 
   if (sections.length === 0) {
-    sections.push({ name: "Map 1", lines });
+    sections.push({ name: "Quest 1", lines });
   }
 
   return sections.map((section) => {
@@ -165,7 +165,7 @@ function serializeQuest({ name, settings, cards }) {
   ].join("\n");
 }
 
-/** Serializes every map, each with its route, into one quest Markdown file. */
+/** Serializes every quest (its map and route) into one Markdown file. */
 export function serializeQuestsMarkdown(quests) {
   return [`Saved: ${new Date().toISOString()}`, "", ...quests.map(serializeQuest)].join("\n");
 }

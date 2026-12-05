@@ -87,7 +87,7 @@ h1 {
   white-space: nowrap;
 }
 
-.map-tabs {
+.quest-tabs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -95,7 +95,7 @@ h1 {
   margin-bottom: 12px;
 }
 
-.map-tab {
+.quest-tab {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -106,13 +106,13 @@ h1 {
   background: rgba(255, 255, 255, 0.58);
 }
 
-.map-tab.is-active {
+.quest-tab.is-active {
   border-color: #70885d;
   background: #e8efe0;
   box-shadow: inset 0 0 0 1px #70885d;
 }
 
-.map-tab-select {
+.quest-tab-select {
   max-width: 220px;
   overflow: hidden;
   padding: 0 6px 0 0;
@@ -125,11 +125,11 @@ h1 {
   white-space: nowrap;
 }
 
-.map-tab.is-active .map-tab-select {
+.quest-tab.is-active .quest-tab-select {
   color: #2f4728;
 }
 
-.map-tab-input {
+.quest-tab-input {
   width: 160px;
   padding: 4px 7px;
   border: 1px solid #9aab89;
@@ -140,11 +140,11 @@ h1 {
   font-weight: 700;
 }
 
-.map-tab-input:focus {
+.quest-tab-input:focus {
   outline: 3px solid rgba(95, 121, 67, 0.16);
 }
 
-.map-tab-icon {
+.quest-tab-icon {
   display: grid;
   place-items: center;
   width: 24px;
@@ -157,11 +157,11 @@ h1 {
   font-size: 0.72rem;
 }
 
-.map-tab-icon:hover:not(:disabled) {
+.quest-tab-icon:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.8);
 }
 
-.map-tab-add {
+.quest-tab-add {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -175,7 +175,7 @@ h1 {
   font-weight: 800;
 }
 
-.map-tab-add:hover {
+.quest-tab-add:hover {
   background: #f3f6ef;
 }
 

@@ -16,7 +16,7 @@ const EMPTY_STOP = { item: "", setting: "", blocker: "", notes: "" };
 let nextCardId = 0;
 
 // Converts parsed stops into editable cards; a route with no stops starts with one empty card.
-// Card ids are unique across every map so in-flight LLM results always find their card.
+// Card ids are unique across every quest so in-flight LLM results always find their card.
 export function toCards(stops) {
   return (stops.length > 0 ? stops : [EMPTY_STOP]).map((stop) => {
     nextCardId += 1;
@@ -49,8 +49,8 @@ async function postJson(url, payload) {
   return result;
 }
 
-// Edits one map and its route. State lives in the parent's quest list, keyed by quest id,
-// so LLM requests that finish after switching tabs still update the right map.
+// Edits one quest: its map and route. State lives in the parent's quest list, keyed by quest id,
+// so LLM requests that finish after switching tabs still update the right quest.
 export default function QuestEditor({ quest, updateQuest, fileControls }) {
   const { id: questId, settings, cards } = quest;
   const [insertAfterId, setInsertAfterId] = useState("");

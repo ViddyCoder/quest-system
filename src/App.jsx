@@ -42,14 +42,14 @@ function loadInitialQuests() {
 
   try {
     return {
-      quests: [toQuest({ name: "Map 1", settings: getDefaultSettings(), cards: [] })],
+      quests: [toQuest({ name: "Quest 1", settings: getDefaultSettings(), cards: [] })],
       error: storedError
         ? `The quest stored in this browser could not be read (${storedError}). Started from the default map.`
         : "",
     };
   } catch (error) {
     return {
-      quests: [toQuest({ name: "Map 1", settings: [], cards: [] })],
+      quests: [toQuest({ name: "Quest 1", settings: [], cards: [] })],
       error: `Could not load the default map from saved-quest.md: ${error.message}`,
     };
   }
@@ -102,7 +102,7 @@ export default function App() {
     setQuests((current) => current.map((quest) => (quest.id === id ? update(quest) : quest)));
   }
 
-  function handleAddMap() {
+  function handleAddQuest() {
     let settings;
     try {
       settings = getDefaultSettings();
@@ -111,17 +111,17 @@ export default function App() {
     }
 
     let number = quests.length + 1;
-    while (isNameTaken(quests, `Map ${number}`)) {
+    while (isNameTaken(quests, `Quest ${number}`)) {
       number += 1;
     }
 
-    const quest = toQuest({ name: `Map ${number}`, settings, cards: [] });
+    const quest = toQuest({ name: `Quest ${number}`, settings, cards: [] });
     setQuests((current) => [...current, quest]);
     setActiveQuestId(quest.id);
   }
 
-  function handleDeleteMap(quest) {
-    if (quests.length < 2 || !window.confirm("Delete this map?")) {
+  function handleDeleteQuest(quest) {
+    if (quests.length < 2 || !window.confirm("Delete this quest?")) {
       return;
     }
 
@@ -157,7 +157,7 @@ export default function App() {
     }
 
     if (isNameTaken(quests, name, quest.id)) {
-      setTabEditError(`A map named "${name}" already exists.`);
+      setTabEditError(`A quest named "${name}" already exists.`);
       return;
     }
 
@@ -198,7 +198,7 @@ export default function App() {
       setMapError("");
       stopRenamingTab();
       setFileMessage(
-        `Imported ${imported.length} ${imported.length === 1 ? "map" : "maps"} from ${file.name}`,
+        `Imported ${imported.length} ${imported.length === 1 ? "quest" : "quests"} from ${file.name}`,
       );
     } catch (error) {
       setFileError(`Could not import ${file.name}: ${error.message}`);
@@ -234,7 +234,7 @@ export default function App() {
           Export
         </button>
         <span>
-          Changes are saved in this browser automatically. Import or export all maps as one
+          Changes are saved in this browser automatically. Import or export all quests as one
           Markdown file.
         </span>
       </div>
@@ -262,14 +262,14 @@ export default function App() {
           <span className="map-label">3 × 3 permanent map</span>
         </header>
 
-        <nav className="map-tabs" aria-label="Maps">
+        <nav className="quest-tabs" aria-label="Quests">
           {quests.map((quest) => {
             const isActive = quest.id === activeQuest.id;
 
             if (quest.id === editingTabId) {
               return (
                 <form
-                  className="map-tab is-active"
+                  className="quest-tab is-active"
                   key={quest.id}
                   autoComplete="off"
                   onSubmit={(event) => {
@@ -278,7 +278,7 @@ export default function App() {
                   }}
                 >
                   <input
-                    className="map-tab-input"
+                    className="quest-tab-input"
                     autoComplete="off"
                     aria-label={`Rename ${quest.name}`}
                     value={tabNameInput}
@@ -295,9 +295,9 @@ export default function App() {
                     autoFocus
                   />
                   <button
-                    className="map-tab-icon"
+                    className="quest-tab-icon"
                     type="submit"
-                    aria-label="Save map name"
+                    aria-label="Save quest name"
                     title="Save name"
                     onMouseDown={(event) => event.preventDefault()}
                   >
@@ -308,9 +308,9 @@ export default function App() {
             }
 
             return (
-              <div className={`map-tab${isActive ? " is-active" : ""}`} key={quest.id}>
+              <div className={`quest-tab${isActive ? " is-active" : ""}`} key={quest.id}>
                 <button
-                  className="map-tab-select"
+                  className="quest-tab-select"
                   type="button"
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveQuestId(quest.id)}
@@ -320,21 +320,21 @@ export default function App() {
                 {isActive && (
                   <>
                     <button
-                      className="map-tab-icon"
+                      className="quest-tab-icon"
                       type="button"
                       aria-label={`Rename ${quest.name}`}
-                      title="Rename map"
+                      title="Rename quest"
                       onClick={() => startRenamingTab(quest)}
                     >
                       <FontAwesomeIcon icon={faPen} />
                     </button>
                     <button
-                      className="map-tab-icon"
+                      className="quest-tab-icon"
                       type="button"
                       aria-label={`Delete ${quest.name}`}
-                      title="Delete map"
+                      title="Delete quest"
                       disabled={quests.length < 2 || isQuestBusy(quest)}
-                      onClick={() => handleDeleteMap(quest)}
+                      onClick={() => handleDeleteQuest(quest)}
                     >
                       <FontAwesomeIcon icon={faXmark} />
                     </button>
@@ -343,9 +343,9 @@ export default function App() {
               </div>
             );
           })}
-          <button className="map-tab-add" type="button" onClick={handleAddMap}>
+          <button className="quest-tab-add" type="button" onClick={handleAddQuest}>
             <FontAwesomeIcon icon={faPlus} />
-            New map
+            New quest
           </button>
         </nav>
         {tabEditError && (
