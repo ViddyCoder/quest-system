@@ -110,6 +110,37 @@ export default function App() {
     );
   }
 
+  function handleDeleteStop(index) {
+    if (!window.confirm("Delete this stop?")) {
+      return;
+    }
+
+    const deletedId = cards[index].id;
+    let remainingCards = cards.filter((_, cardIndex) => cardIndex !== index);
+
+    if (remainingCards.length === 0) {
+      generationRef.current += 1;
+      remainingCards = toCards([], generationRef.current);
+    } else {
+      // The previous stop's blocker was cleared by the deleted item, so it no longer applies.
+      const previousIndex = (index - 1 + remainingCards.length) % remainingCards.length;
+      remainingCards[previousIndex] = {
+        ...remainingCards[previousIndex],
+        blocker: "",
+        blockerError: "",
+      };
+    }
+
+    setCards(remainingCards);
+    setActiveStopIndex((current) =>
+      Math.min(current > index ? current - 1 : current, remainingCards.length - 1),
+    );
+    if (insertAfterId === deletedId) {
+      setInsertAfterId("");
+      setNewItemInput("");
+    }
+  }
+
   function handleItemChange(index, item) {
     const updatedCards = cards.map((card) => ({ ...card }));
     const previousIndex = (index - 1 + updatedCards.length) % updatedCards.length;
@@ -186,12 +217,7 @@ export default function App() {
       return;
     }
 
-    const updatedCards = cards.map((card) => ({ ...card }));
-    updatedCards[index] = {
-      ...updatedCards[index],
-      blocker: "",
-      blockerError: "",
-    };
+    const updatedCards = [...cards];
 
     generationRef.current += 1;
     const insertedCard = {
@@ -444,6 +470,16 @@ export default function App() {
 
                 return (
                   <article className="stop-card" key={card.id}>
+                    <button
+                      className="delete-stop-button"
+                      type="button"
+                      aria-label={`Delete stop ${index + 1}`}
+                      title="Delete stop"
+                      disabled={busy}
+                      onClick={() => handleDeleteStop(index)}
+                    >
+                      <span aria-hidden="true">×</span>
+                    </button>
                     <div className="stop-index">{String(index + 1).padStart(2, "0")}</div>
                     <div className="stop-content">
                       <p className="stop-kicker">ITEM</p>
