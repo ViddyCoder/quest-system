@@ -488,6 +488,7 @@ export default function App() {
                         Item
                       </label>
                       <input
+                        autoComplete="off"
                         className="item-editor"
                         id={`item-${card.id}`}
                         value={card.item}
@@ -582,6 +583,7 @@ export default function App() {
                           <div className="blocker-result" aria-live="polite">
                             <span>BLOCKER</span>
                             <textarea
+                              autoComplete="off"
                               className="blocker-editor"
                               aria-label={`Blocker for ${card.item}`}
                               value={card.blocker}
@@ -606,6 +608,7 @@ export default function App() {
                         Notes <span>Optional</span>
                       </label>
                       <textarea
+                        autoComplete="off"
                         className="notes-editor"
                         id={`notes-${card.id}`}
                         value={card.notes || ""}
@@ -637,6 +640,7 @@ export default function App() {
                       </button>
                       {insertAfterId === card.id && (
                         <form
+                          autoComplete="off"
                           className="insert-form"
                           onSubmit={(event) => handleInsertItem(event, index)}
                         >
@@ -645,6 +649,7 @@ export default function App() {
                           </label>
                           <div className="insert-form-row">
                             <input
+                              autoComplete="off"
                               id={`new-item-${card.id}`}
                               value={newItemInput}
                               onChange={(event) => setNewItemInput(event.target.value)}
