@@ -1,7 +1,8 @@
 // Reads and writes the human-readable quest Markdown format:
 //
-//   # Saved Quest
 //   Saved: <timestamp>
+//
+//   # <Map name>            (one section per map)
 //   ## Map
 //   - <nine settings>
 //   ## Route
@@ -105,24 +106,52 @@ function parseRoute(lines, settings) {
   }));
 }
 
-/** Parses quest Markdown into `{ settings, cards }`. Throws on invalid input. */
-export function parseQuestMarkdown(markdown) {
-  const lines = String(markdown).split(/\r?\n/);
+function parseQuestLines(lines) {
   const settings = parseMap(lines);
   return { settings, cards: parseRoute(lines, settings) };
 }
 
-/** Serializes the map and route into quest Markdown. */
-export function serializeQuestMarkdown(settings, cards) {
+/**
+ * Parses quest Markdown into `[{ name, settings, cards }]`, one entry per map.
+ * Each map is a `# Name` section holding `## Map` and `## Route`; a file with no
+ * `#` heading is read as a single map. Throws on invalid input.
+ */
+export function parseQuestsMarkdown(markdown) {
+  const lines = String(markdown).split(/\r?\n/);
+  const sections = [];
+
+  for (const line of lines) {
+    const heading = line.match(/^#\s+(.+?)\s*$/);
+    if (heading) {
+      sections.push({ name: heading[1], lines: [] });
+    } else if (sections.length > 0) {
+      sections.at(-1).lines.push(line);
+    }
+  }
+
+  if (sections.length === 0) {
+    sections.push({ name: "Map 1", lines });
+  }
+
+  return sections.map((section) => {
+    try {
+      return { name: section.name, ...parseQuestLines(section.lines) };
+    } catch (error) {
+      throw new Error(
+        sections.length > 1 ? `${section.name}: ${error.message}` : error.message,
+      );
+    }
+  });
+}
+
+function serializeQuest({ name, settings, cards }) {
   const rows = cards.map(
     (card, index) =>
       `| ${index + 1} | ${escapeMarkdownCell(card.item)} | ${escapeMarkdownCell(card.setting || "")} | ${escapeMarkdownCell(card.blocker || "")} | ${escapeMarkdownCell(card.notes || "")} |`,
   );
 
   return [
-    "# Saved Quest",
-    "",
-    `Saved: ${new Date().toISOString()}`,
+    `# ${name}`,
     "",
     "## Map",
     ...settings.map((setting) => `- ${escapeMarkdownCell(setting)}`),
@@ -134,4 +163,9 @@ export function serializeQuestMarkdown(settings, cards) {
     ...rows,
     "",
   ].join("\n");
+}
+
+/** Serializes every map, each with its route, into one quest Markdown file. */
+export function serializeQuestsMarkdown(quests) {
+  return [`Saved: ${new Date().toISOString()}`, "", ...quests.map(serializeQuest)].join("\n");
 }

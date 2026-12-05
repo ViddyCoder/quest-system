@@ -87,6 +87,98 @@ h1 {
   white-space: nowrap;
 }
 
+.map-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.map-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 6px 0 12px;
+  border: 1px solid #d5d9cd;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.map-tab.is-active {
+  border-color: #70885d;
+  background: #e8efe0;
+  box-shadow: inset 0 0 0 1px #70885d;
+}
+
+.map-tab-select {
+  max-width: 220px;
+  overflow: hidden;
+  padding: 0 6px 0 0;
+  border: 0;
+  color: #414a3b;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-tab.is-active .map-tab-select {
+  color: #2f4728;
+}
+
+.map-tab-input {
+  width: 160px;
+  padding: 4px 7px;
+  border: 1px solid #9aab89;
+  border-radius: 7px;
+  color: #252b25;
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.map-tab-input:focus {
+  outline: 3px solid rgba(95, 121, 67, 0.16);
+}
+
+.map-tab-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #526844;
+  background: transparent;
+  font-size: 0.72rem;
+}
+
+.map-tab-icon:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.map-tab-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px dashed #b9c2ae;
+  border-radius: 10px;
+  color: #526844;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.map-tab-add:hover {
+  background: #f3f6ef;
+}
+
 .map-panel {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
