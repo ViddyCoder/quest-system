@@ -1,33 +1,50 @@
-# Publishes the site built by build.yml to GitHub Pages. It runs in two ways:
-#  - After a successful Build of a push to main (GitHub reads this trigger from main's copy).
-#  - Called by build.yml when Build is run by hand ("Run workflow"), on any branch. That is
-#    how to deploy a branch for testing; the deployment is then made from that branch's commit.
-# One-time setup: repository Settings -> Pages -> Source: "GitHub Actions"; to deploy other
-# branches, also allow them under Settings -> Environments -> github-pages.
-name: Deploy to GitHub Pages
+# Builds the editor as a static site (no LLM features) and publishes it to GitHub Pages.
+#  - Push to main: build and deploy.
+#  - Pull request: build only, as a check.
+#  - Run by hand ("Run workflow"), on any branch: build and deploy that branch, for testing.
+# One-time setup: repository Settings -> Pages -> Source: "GitHub Actions"; to deploy branches
+# other than main, also allow them under Settings -> Environments -> github-pages.
+name: Build and deploy
 
 on:
-  workflow_run:
-    workflows: [Build]
-    types: [completed]
+  push:
     branches: [main]
-  workflow_call:
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read # download the artifact from the Build run
-  pages: write
-  id-token: write
 
 jobs:
-  deploy:
-    # When called from build.yml, event_name is the caller's event: workflow_dispatch.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+  build:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+        env:
+          # Project sites live at https://<owner>.github.io/<repo>/
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_LLM_ENABLED: "false"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     # Let an in-progress deployment finish; skip runs queued behind it.
     concurrency:
       group: pages
@@ -36,19 +53,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: site
-          path: dist
-          # The Build run that made the site: the triggering run, or the calling one.
-          run-id: ${{ github.event.workflow_run.id || github.run_id }}
-          github-token: ${{ github.token }}
-
       - uses: actions/configure-pages@v6
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
 
       - id: deployment
         uses: actions/deploy-pages@v5
