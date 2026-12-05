@@ -1,7 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
-import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
 
 async function readJson(request) {
   let body = "";
@@ -116,110 +114,9 @@ function apiMiddleware(handler, method = "POST") {
     try {
       await handler(request, response);
     } catch (error) {
-      if (error.code === "ENOENT") {
-        sendJson(response, 404, {
-          error: "No saved quest found. Save a quest first.",
-        });
-        return;
-      }
-
       sendJson(response, 500, { error: error.message });
     }
   };
-}
-
-function parseMarkdownRow(line) {
-  if (!line.startsWith("|") || !line.endsWith("|")) {
-    return [];
-  }
-
-  const cells = [];
-  let cell = "";
-
-  for (let index = 1; index < line.length - 1; index += 1) {
-    if (line[index] === "\\" && line[index + 1] === "|") {
-      cell += "|";
-      index += 1;
-    } else if (line[index] === "|") {
-      cells.push(cell.trim());
-      cell = "";
-    } else {
-      cell += line[index];
-    }
-  }
-
-  cells.push(cell.trim());
-  return cells;
-}
-
-function parseSavedQuest(markdown) {
-  const cards = markdown
-    .split(/\r?\n/)
-    .map(parseMarkdownRow)
-    .filter(
-      (cells) =>
-        cells.length >= 3 &&
-        /^\d+$/.test(cells[0]) &&
-        cells[1].length > 0 &&
-        cells[2].length > 0,
-    )
-    .map((cells) => ({
-      order: Number(cells[0]),
-      item: cells[1].replace(/<br>/gi, "\n"),
-      setting: cells[2].replace(/<br>/gi, "\n"),
-      blocker: (cells[3] || "").replace(/<br>/gi, "\n"),
-      notes: (cells[4] || "").replace(/<br>/gi, "\n"),
-    }))
-    .sort((first, second) => first.order - second.order)
-    .map(({ item, setting, blocker, notes }) => ({
-      item,
-      setting,
-      blocker,
-      notes,
-    }));
-
-  if (cards.length === 0) {
-    throw new Error("The saved Markdown file contains no valid quest stops.");
-  }
-
-  return cards;
-}
-
-function parseMap(markdown) {
-  const lines = markdown.split(/\r?\n/);
-  const mapStart = lines.findIndex((line) => line.trim().toLowerCase() === "## map");
-
-  if (mapStart < 0) {
-    throw new Error("The saved quest does not contain a ## Map section.");
-  }
-
-  const settings = [];
-  for (const line of lines.slice(mapStart + 1)) {
-    if (/^#{1,2}\s/.test(line.trim())) {
-      break;
-    }
-
-    const match = line.match(/^\s*[-*]\s+(.+?)\s*$/);
-    if (match) {
-      settings.push(match[1].replace(/\\\|/g, "|").trim());
-    }
-  }
-
-  if (
-    settings.length !== 9 ||
-    settings.some((setting) => !setting) ||
-    new Set(settings).size !== 9
-  ) {
-    throw new Error("The ## Map section must contain nine distinct settings.");
-  }
-
-  return settings;
-}
-
-function escapeMarkdownCell(value) {
-  return String(value)
-    .replace(/\r?\n/g, "<br>")
-    .replace(/\|/g, "\\|");
 }
 
 export default defineConfig(({ mode }) => {
@@ -233,93 +130,6 @@ export default defineConfig(({ mode }) => {
       {
         name: "bionic-quest-api",
         configureServer(server) {
-          server.middlewares.use(
-            "/api/map",
-            apiMiddleware(async (request, response) => {
-              const markdown = await readFile(
-                resolve(process.cwd(), "saved-quest.md"),
-                "utf8",
-              );
-              sendJson(response, 200, { settings: parseMap(markdown) });
-            }, "GET"),
-          );
-          server.middlewares.use(
-            "/api/load",
-            apiMiddleware(async (request, response) => {
-              const markdown = await readFile(
-                resolve(process.cwd(), "saved-quest.md"),
-                "utf8",
-              );
-              sendJson(response, 200, { cards: parseSavedQuest(markdown) });
-            }, "GET"),
-          );
-          server.middlewares.use(
-            "/api/save",
-            apiMiddleware(async (request, response) => {
-              const { cards, settings } = await readJson(request);
-              if (
-                !Array.isArray(settings) ||
-                settings.length !== 9 ||
-                settings.some(
-                  (setting) =>
-                    typeof setting !== "string" || !setting.trim(),
-                ) ||
-                new Set(settings).size !== 9
-              ) {
-                sendJson(response, 400, {
-                  error: "The map must contain nine distinct settings",
-                });
-                return;
-              }
-
-              if (
-                !Array.isArray(cards) ||
-                cards.length === 0 ||
-                cards.some(
-                  (card) =>
-                    typeof card.item !== "string" ||
-                    !card.item.trim() ||
-                    typeof card.setting !== "string" ||
-                    !card.setting.trim() ||
-                    (card.blocker !== undefined &&
-                      typeof card.blocker !== "string") ||
-                    (card.notes !== undefined && typeof card.notes !== "string"),
-                )
-              ) {
-                sendJson(response, 400, {
-                  error: "At least one card with an item and setting is required",
-                });
-                return;
-              }
-
-              const rows = cards
-                .map(
-                  (card, index) =>
-                    `| ${index + 1} | ${escapeMarkdownCell(card.item)} | ${escapeMarkdownCell(card.setting)} | ${escapeMarkdownCell(card.blocker || "")} | ${escapeMarkdownCell(card.notes || "")} |`,
-                )
-                .join("\n");
-              const markdown = [
-                "# Saved Quest",
-                "",
-                `Saved: ${new Date().toISOString()}`,
-                "",
-                "## Map",
-                ...settings.map((setting) => `- ${escapeMarkdownCell(setting)}`),
-                "",
-                "## Route",
-                "",
-                "| Stop | Item | Setting | Blocker | Notes |",
-                "| ---: | --- | --- | --- | --- |",
-                rows,
-                "",
-              ].join("\n");
-              const filePath = resolve(process.cwd(), "saved-quest.md");
-
-              await writeFile(filePath, markdown, "utf8");
-              sendJson(response, 200, { filename: "saved-quest.md" });
-            }),
-          );
-
           server.middlewares.use(
             "/api/placement",
             apiMiddleware(async (request, response) => {

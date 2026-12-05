@@ -353,6 +353,10 @@ h1 {
   padding: 0 14px;
 }
 
+.file-message {
+  margin: 10px 0 0;
+}
+
 .load-controls > span {
   color: #828a7b;
   font-size: 0.76rem;

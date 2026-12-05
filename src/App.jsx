@@ -1,4 +1,56 @@
 import { useEffect, useRef, useState } from "react";
+import defaultQuestMarkdown from "../saved-quest.md?raw";
+import {
+  isValidMap,
+  parseQuestMarkdown,
+  serializeQuestMarkdown,
+} from "./questMarkdown";
+
+const STORAGE_KEY = "quest-system:quest";
+
+function toCards(stops, generation) {
+  return stops.map((stop, index) => ({
+    id: `${generation}-${index}`,
+    item: stop.item,
+    setting: stop.setting || "",
+    settingLoading: false,
+    settingError: "",
+    blocker: stop.blocker || "",
+    blockerLoading: false,
+    blockerError: "",
+    notes: stop.notes || "",
+  }));
+}
+
+function loadInitialQuest() {
+  let storedError = "";
+
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      return { ...parseQuestMarkdown(stored), error: "" };
+    }
+  } catch (error) {
+    storedError = error.message;
+  }
+
+  try {
+    const { settings } = parseQuestMarkdown(defaultQuestMarkdown);
+    return {
+      settings,
+      cards: [],
+      error: storedError
+        ? `The quest stored in this browser could not be read (${storedError}). Started from the default map.`
+        : "",
+    };
+  } catch (error) {
+    return {
+      settings: [],
+      cards: [],
+      error: `Could not load the default map from saved-quest.md: ${error.message}`,
+    };
+  }
+}
 
 async function postJson(url, payload) {
   const response = await fetch(url, {
@@ -15,71 +67,46 @@ async function postJson(url, payload) {
   return result;
 }
 
-async function getJson(url) {
-  const response = await fetch(url);
-  const result = await response.json();
-
-  if (!response.ok) {
-    throw new Error(result.error || "The request failed");
-  }
-
-  return result;
-}
-
 export default function App() {
-  const [settings, setSettings] = useState([]);
-  const [mapLoading, setMapLoading] = useState(true);
-  const [mapError, setMapError] = useState("");
-  const [itemsInput, setItemsInput] = useState("");
-  const [cards, setCards] = useState([]);
+  const [initialQuest] = useState(loadInitialQuest);
+  const [settings, setSettings] = useState(initialQuest.settings);
+  const [mapError, setMapError] = useState(initialQuest.error);
+  const [cards, setCards] = useState(() => toCards(initialQuest.cards, 0));
+  const [itemsInput, setItemsInput] = useState(() =>
+    initialQuest.cards.map((card) => card.item).join(", "),
+  );
   const [placing, setPlacing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [loadingSaved, setLoadingSaved] = useState(false);
-  const [saveMessage, setSaveMessage] = useState("");
-  const [saveError, setSaveError] = useState("");
-  const [loadMessage, setLoadMessage] = useState("");
-  const [loadError, setLoadError] = useState("");
+  const [fileMessage, setFileMessage] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [storageError, setStorageError] = useState("");
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
-  const [activeStopIndex, setActiveStopIndex] = useState(-1);
+  const [activeStopIndex, setActiveStopIndex] = useState(
+    initialQuest.cards.length > 0 ? 0 : -1,
+  );
   const [expandedNotesId, setExpandedNotesId] = useState("");
   const generationRef = useRef(0);
+  const importInputRef = useRef(null);
 
+  const mapReady = isValidMap(settings);
+  const busy =
+    placing ||
+    Boolean(insertAfterId) ||
+    cards.some((card) => card.settingLoading || card.blockerLoading);
+
+  // Persist every change to localStorage in the same Markdown format used by Import/Export.
   useEffect(() => {
-    let active = true;
+    if (!mapReady) {
+      return;
+    }
 
-    getJson("/api/map")
-      .then(({ settings: loadedSettings }) => {
-        if (
-          !Array.isArray(loadedSettings) ||
-          loadedSettings.length !== 9 ||
-          loadedSettings.some(
-            (setting) => typeof setting !== "string" || !setting.trim(),
-          ) ||
-          new Set(loadedSettings).size !== 9
-        ) {
-          throw new Error("The Map section must contain nine distinct settings.");
-        }
-
-        if (active) {
-          setSettings(loadedSettings);
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          setMapError(error.message);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setMapLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, serializeQuestMarkdown(settings, cards));
+      setStorageError("");
+    } catch (error) {
+      setStorageError(`Changes could not be saved in this browser: ${error.message}`);
+    }
+  }, [settings, cards, mapReady]);
 
   function updateCard(id, changes) {
     setCards((current) =>
@@ -105,8 +132,6 @@ export default function App() {
 
     setCards(updatedCards);
     setItemsInput(updatedCards.map((card) => card.item).join(", "));
-    setSaveMessage("");
-    setSaveError("");
   }
 
   async function assignSetting(card) {
@@ -142,8 +167,6 @@ export default function App() {
       return;
     }
 
-    setSaveMessage("");
-    setSaveError("");
     generationRef.current += 1;
     const generation = generationRef.current;
     const nextCards = items.map((item, index) => ({
@@ -169,8 +192,6 @@ export default function App() {
   }
 
   async function handleGenerateBlocker(card, nextCard) {
-    setSaveMessage("");
-    setSaveError("");
     updateCard(card.id, { blockerLoading: true, blockerError: "", blocker: "" });
 
     try {
@@ -228,78 +249,56 @@ export default function App() {
     setItemsInput(updatedCards.map((card) => card.item).join(", "));
     setInsertAfterId("");
     setNewItemInput("");
-    setSaveMessage("");
-    setSaveError("");
     await assignSetting(insertedCard);
   }
 
-  async function handleSaveQuest() {
-    setSaving(true);
-    setSaveMessage("");
-    setSaveError("");
+  function handleExportQuest() {
+    setFileMessage("");
+    setFileError("");
 
-    try {
-      const { filename } = await postJson("/api/save", {
-        cards: cards.map(({ item, setting, blocker, notes }) => ({
-          item,
-          setting,
-          blocker,
-          notes,
-        })),
-        settings,
-      });
-      setSaveMessage(`Saved to ${filename}`);
-    } catch (error) {
-      setSaveError(error.message);
-    } finally {
-      setSaving(false);
-    }
+    const markdown = serializeQuestMarkdown(settings, cards);
+    const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "quest.md";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setFileMessage("Exported quest.md");
   }
 
-  async function handleLoadQuest() {
-    setLoadingSaved(true);
-    setLoadMessage("");
-    setLoadError("");
+  async function handleImportQuest(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+
+    setFileMessage("");
+    setFileError("");
 
     try {
-      const { cards: savedCards } = await getJson("/api/load");
-      if (
-        !Array.isArray(savedCards) ||
-        savedCards.length === 0 ||
-        savedCards.some(
-          (card) =>
-            typeof card.item !== "string" ||
-            !card.item.trim() ||
-            !settings.includes(card.setting),
-        )
-      ) {
-        throw new Error("The saved quest contains invalid items or settings.");
-      }
+      const { settings: importedSettings, cards: importedCards } = parseQuestMarkdown(
+        await file.text(),
+      );
 
       generationRef.current += 1;
-      const generation = generationRef.current;
-      const restoredCards = savedCards.map((card, index) => ({
-        id: `${generation}-${index}`,
-        item: card.item,
-        setting: card.setting,
-        settingLoading: false,
-        settingError: "",
-        blocker: card.blocker || "",
-        blockerLoading: false,
-        blockerError: "",
-        notes: card.notes || "",
-      }));
+      const restoredCards = toCards(importedCards, generationRef.current);
 
+      setSettings(importedSettings);
+      setMapError("");
       setCards(restoredCards);
-      setActiveStopIndex(0);
+      setActiveStopIndex(restoredCards.length > 0 ? 0 : -1);
       setItemsInput(restoredCards.map((card) => card.item).join(", "));
-      setSaveMessage("");
-      setSaveError("");
-      setLoadMessage(`Loaded ${restoredCards.length} stops from saved-quest.md`);
+      setInsertAfterId("");
+      setNewItemInput("");
+      setExpandedNotesId("");
+      setFileMessage(
+        `Imported ${restoredCards.length} ${restoredCards.length === 1 ? "stop" : "stops"} from ${file.name}`,
+      );
     } catch (error) {
-      setLoadError(error.message);
-    } finally {
-      setLoadingSaved(false);
+      setFileError(`Could not import ${file.name}: ${error.message}`);
     }
   }
 
@@ -327,10 +326,14 @@ export default function App() {
             </div>
           ))}
         </section>
-        {mapLoading && <p className="map-status">Loading map from saved-quest.md…</p>}
         {mapError && (
           <p className="inline-error" role="alert">
-            Could not load the map from saved-quest.md: {mapError}
+            {mapError}
+          </p>
+        )}
+        {storageError && (
+          <p className="inline-error" role="alert">
+            {storageError}
           </p>
         )}
 
@@ -422,7 +425,7 @@ export default function App() {
             </div>
           ) : (
             <p className="navigation-empty">
-              Generate a route or load a saved quest to navigate its stops.
+              Generate a route or import a quest file to navigate its stops.
             </p>
           )}
         </section>
@@ -439,15 +442,7 @@ export default function App() {
             />
             <button
               type="submit"
-              disabled={
-                placing ||
-                loadingSaved ||
-                saving ||
-                mapLoading ||
-                Boolean(mapError) ||
-                Boolean(insertAfterId) ||
-                cards.some((card) => card.settingLoading || card.blockerLoading)
-              }
+              disabled={busy || !mapReady}
             >
               {placing ? "Finding settings…" : "Generate placement"}
             </button>
@@ -461,29 +456,36 @@ export default function App() {
           <button
             className="secondary-button load-button"
             type="button"
-            disabled={
-              loadingSaved ||
-              placing ||
-              saving ||
-              mapLoading ||
-              Boolean(mapError) ||
-              Boolean(insertAfterId) ||
-              cards.some((card) => card.blockerLoading || card.settingLoading)
-            }
-            onClick={handleLoadQuest}
+            disabled={busy}
+            onClick={() => importInputRef.current?.click()}
           >
-            {loadingSaved ? "Loading…" : "Load saved quest"}
+            Import
           </button>
-          <span>Restores items and settings from saved-quest.md without calling the LLM.</span>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".md,.markdown,text/markdown,text/plain"
+            hidden
+            onChange={handleImportQuest}
+          />
+          <button
+            className="secondary-button load-button"
+            type="button"
+            disabled={!mapReady}
+            onClick={handleExportQuest}
+          >
+            Export
+          </button>
+          <span>Changes are saved in this browser automatically. Import or export a Markdown quest file.</span>
         </div>
-        {loadMessage && (
-          <p className="save-message" role="status">
-            {loadMessage}
+        {fileMessage && (
+          <p className="save-message file-message" role="status">
+            {fileMessage}
           </p>
         )}
-        {loadError && (
+        {fileError && (
           <p className="inline-error" role="alert">
-            {loadError}
+            {fileError}
           </p>
         )}
 
@@ -493,38 +495,8 @@ export default function App() {
               <h2>Your route</h2>
               <div className="route-actions">
                 <span>{cards.length} {cards.length === 1 ? "stop" : "stops"}</span>
-                <button
-                  className="save-button"
-                  type="button"
-                  disabled={
-                    saving ||
-                    loadingSaved ||
-                    mapLoading ||
-                    Boolean(mapError) ||
-                    placing ||
-                    Boolean(insertAfterId) ||
-                    cards.some((card) => card.blockerLoading) ||
-                    cards.some(
-                      (card) =>
-                        card.settingLoading || !card.setting || !card.item.trim(),
-                    )
-                  }
-                  onClick={handleSaveQuest}
-                >
-                  {saving ? "Saving…" : "Save"}
-                </button>
               </div>
             </div>
-            {saveMessage && (
-              <p className="save-message" role="status">
-                {saveMessage}
-              </p>
-            )}
-            {saveError && (
-              <p className="inline-error" role="alert">
-                {saveError}
-              </p>
-            )}
 
             <div className="route-list">
               {cards.map((card, index) => {
@@ -546,7 +518,6 @@ export default function App() {
                         required
                         disabled={
                           placing ||
-                          loadingSaved ||
                           cards.some(
                             (currentCard) =>
                               currentCard.settingLoading || currentCard.blockerLoading,
@@ -563,8 +534,6 @@ export default function App() {
                           value={card.setting}
                           onChange={(event) =>
                             {
-                              setSaveMessage("");
-                              setSaveError("");
                               updateCard(card.id, {
                                 setting: event.target.value,
                                 blocker: "",
@@ -627,8 +596,6 @@ export default function App() {
                               aria-label={`Blocker for ${card.item}`}
                               value={card.blocker}
                               onChange={(event) => {
-                                setSaveMessage("");
-                                setSaveError("");
                                 updateCard(card.id, { blocker: event.target.value });
                               }}
                               rows={3}
@@ -653,8 +620,6 @@ export default function App() {
                         id={`notes-${card.id}`}
                         value={card.notes || ""}
                         onChange={(event) => {
-                          setSaveMessage("");
-                          setSaveError("");
                           updateCard(card.id, { notes: event.target.value });
                         }}
                         rows={2}
@@ -665,8 +630,6 @@ export default function App() {
                         type="button"
                         disabled={
                           placing ||
-                          loadingSaved ||
-                          saving ||
                           !card.item.trim() ||
                           Boolean(insertAfterId && insertAfterId !== card.id) ||
                           cards.some(
