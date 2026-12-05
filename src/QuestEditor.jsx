@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBackwardFast,
@@ -15,6 +16,19 @@ import { LLM_ENABLED } from "./features";
 import { isValidMap } from "./questMarkdown";
 
 const SNIPPET_RADIUS = 40;
+const PAGE_SIZE_KEY = "quest-system:stops-per-page";
+const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 0]; // 0 shows every stop on one page
+const DEFAULT_PAGE_SIZE = 10;
+
+function loadPageSize() {
+  try {
+    const stored = window.localStorage.getItem(PAGE_SIZE_KEY);
+    const size = Number(stored);
+    return stored !== null && PAGE_SIZE_OPTIONS.includes(size) ? size : DEFAULT_PAGE_SIZE;
+  } catch {
+    return DEFAULT_PAGE_SIZE;
+  }
+}
 
 // Splits text into plain and matching parts so matches can be wrapped in <mark>.
 function highlight(text, query) {
@@ -90,6 +104,8 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
   const [activeStopIndex, setActiveStopIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(loadPageSize);
+  const [currentPage, setCurrentPage] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef(null);
   const [selectedCellIndex, setSelectedCellIndex] = useState(-1);
@@ -271,10 +287,24 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
     stopEditingCell();
   }
 
+  // Moves the navigator to a stop and turns the list to the page that holds it.
+  function goToStop(index) {
+    setActiveStopIndex(index);
+    setCurrentPage(pageOf(index));
+  }
+
+  function handlePageSizeChange(size) {
+    setPageSize(size);
+    setCurrentPage(size ? Math.floor(Math.max(activeStopIndex, 0) / size) : 0);
+  }
+
   function handleEditActiveStop() {
     if (!activeStop) {
       return;
     }
+
+    // Render the stop's page before scrolling to its card.
+    flushSync(() => setCurrentPage(pageOf(activeStopIndex)));
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.getElementById(`stop-${activeStop.id}`)?.scrollIntoView({
@@ -376,6 +406,75 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   }
 
   const activeStop = cards[activeStopIndex] || null;
+  const pageCount = pageSize ? Math.max(1, Math.ceil(cards.length / pageSize)) : 1;
+  const page = Math.min(currentPage, pageCount - 1);
+  const pageStart = pageSize ? page * pageSize : 0;
+  const pageCards = pageSize ? cards.slice(pageStart, pageStart + pageSize) : cards;
+
+  function pageOf(index) {
+    return pageSize ? Math.floor(Math.max(index, 0) / pageSize) : 0;
+  }
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(PAGE_SIZE_KEY, String(pageSize));
+    } catch {
+      // The preference is optional; ignore storage failures.
+    }
+  }, [pageSize]);
+
+  function renderPager(placement) {
+    const first = cards.length === 0 ? 0 : pageStart + 1;
+    const last = pageStart + pageCards.length;
+
+    return (
+      <nav className={`route-pager route-pager-${placement}`} aria-label={`Route pages (${placement})`}>
+        <span className="route-pager-range">
+          {first}–{last} of {cards.length} {cards.length === 1 ? "stop" : "stops"}
+        </span>
+        {pageCount > 1 && (
+          <div className="route-pager-buttons">
+            <button
+              className="navigation-button"
+              type="button"
+              aria-label="Previous page"
+              disabled={page === 0}
+              onClick={() => setCurrentPage(page - 1)}
+            >
+              <FontAwesomeIcon icon={faChevronLeft} />
+            </button>
+            <span className="route-pager-page">
+              Page {page + 1} of {pageCount}
+            </span>
+            <button
+              className="navigation-button"
+              type="button"
+              aria-label="Next page"
+              disabled={page >= pageCount - 1}
+              onClick={() => setCurrentPage(page + 1)}
+            >
+              <FontAwesomeIcon icon={faChevronRight} />
+            </button>
+          </div>
+        )}
+        {placement === "top" && (
+          <label className="route-pager-size">
+            Stops per page
+            <select
+              value={pageSize}
+              onChange={(event) => handlePageSizeChange(Number(event.target.value))}
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size || "All"}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </nav>
+    );
+  }
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const searchResults = normalizedQuery
     ? cards
@@ -580,7 +679,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
             className="navigation-button"
             type="button"
             disabled={!activeStop || activeStopIndex === 0}
-            onClick={() => setActiveStopIndex(0)}
+            onClick={() => goToStop(0)}
           >
             <FontAwesomeIcon icon={faBackwardFast} />
             Rewind
@@ -590,9 +689,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
             type="button"
             disabled={cards.length < 2}
             onClick={() =>
-              setActiveStopIndex(
-                (current) => (current - 1 + cards.length) % cards.length,
-              )
+              goToStop((activeStopIndex - 1 + cards.length) % cards.length)
             }
           >
             <FontAwesomeIcon icon={faChevronLeft} />
@@ -602,9 +699,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
             className="navigation-button navigation-next"
             type="button"
             disabled={cards.length < 2}
-            onClick={() =>
-              setActiveStopIndex((current) => (current + 1) % cards.length)
-            }
+            onClick={() => goToStop((activeStopIndex + 1) % cards.length)}
           >
             Next
             <FontAwesomeIcon icon={faChevronRight} />
@@ -717,7 +812,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                         className={`search-result${index === activeStopIndex ? " is-active" : ""}`}
                         type="button"
                         aria-current={index === activeStopIndex ? "true" : undefined}
-                        onClick={() => setActiveStopIndex(index)}
+                        onClick={() => goToStop(index)}
                       >
                         <span className="search-result-stop">
                           {String(index + 1).padStart(2, "0")}
@@ -751,13 +846,12 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
         <section className="route-section" aria-label="Generated placements">
           <div className="route-heading">
             <h2>Your route</h2>
-            <div className="route-actions">
-              <span>{cards.length} {cards.length === 1 ? "stop" : "stops"}</span>
-            </div>
           </div>
+          {renderPager("top")}
 
           <div className="route-list">
-            {cards.map((card, index) => {
+            {pageCards.map((card, pageIndex) => {
+              const index = pageStart + pageIndex;
               const nextCard = cards[(index + 1) % cards.length];
 
               return (
@@ -990,6 +1084,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
               );
             })}
           </div>
+          {pageCount > 1 && renderPager("bottom")}
         </section>
       )}
     </>
