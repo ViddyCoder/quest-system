@@ -683,6 +683,53 @@ h1 {
   padding: 0 14px;
 }
 
+.file-sync {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.file-sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.file-sync-row > span:not(.file-sync-name) {
+  color: #828a7b;
+  font-size: 0.76rem;
+}
+
+.file-sync-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #414a3b;
+  font-size: 0.82rem;
+}
+
+.file-sync-status {
+  margin: 0;
+  color: #526844;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.file-sync-status.is-conflict,
+.file-sync-status.is-error,
+.file-sync-status.is-needs-permission {
+  color: #9a3e34;
+}
+
+.file-sync-status.is-waiting {
+  color: #77806d;
+}
+
+.file-sync > .load-button {
+  justify-self: start;
+}
+
 .file-message {
   margin: 10px 0 0;
 }

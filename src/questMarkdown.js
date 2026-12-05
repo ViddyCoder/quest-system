@@ -174,7 +174,12 @@ function serializeQuest({ name, mapSetting, settings, cards }) {
   ].join("\n");
 }
 
+/** The quests' content without the `Saved:` timestamp, for comparing two copies. */
+export function serializeQuestsBody(quests) {
+  return quests.map(serializeQuest).join("\n");
+}
+
 /** Serializes every quest (its map and route) into one Markdown file. */
 export function serializeQuestsMarkdown(quests) {
-  return [`Saved: ${new Date().toISOString()}`, "", ...quests.map(serializeQuest)].join("\n");
+  return [`Saved: ${new Date().toISOString()}`, "", serializeQuestsBody(quests)].join("\n");
 }
