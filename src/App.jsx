@@ -1,4 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faBackwardFast,
+  faChevronLeft,
+  faChevronRight,
+  faFileExport,
+  faFileImport,
+  faPen,
+  faPlus,
+  faWandMagicSparkles,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
 import defaultQuestMarkdown from "../saved-quest.md?raw";
 import {
   isValidMap,
@@ -339,6 +351,7 @@ export default function App() {
               disabled={!activeStop || activeStopIndex === 0}
               onClick={() => setActiveStopIndex(0)}
             >
+              <FontAwesomeIcon icon={faBackwardFast} />
               Rewind
             </button>
             <button
@@ -351,6 +364,7 @@ export default function App() {
                 )
               }
             >
+              <FontAwesomeIcon icon={faChevronLeft} />
               Previous
             </button>
             <button
@@ -362,6 +376,7 @@ export default function App() {
               }
             >
               Next
+              <FontAwesomeIcon icon={faChevronRight} />
             </button>
             <button
               className="navigation-button"
@@ -369,6 +384,7 @@ export default function App() {
               disabled={!activeStop}
               onClick={handleEditActiveStop}
             >
+              <FontAwesomeIcon icon={faPen} />
               Edit
             </button>
           </div>
@@ -423,6 +439,7 @@ export default function App() {
             disabled={busy}
             onClick={() => importInputRef.current?.click()}
           >
+            <FontAwesomeIcon icon={faFileImport} />
             Import
           </button>
           <input
@@ -438,6 +455,7 @@ export default function App() {
             disabled={!mapReady}
             onClick={handleExportQuest}
           >
+            <FontAwesomeIcon icon={faFileExport} />
             Export
           </button>
           <span>Changes are saved in this browser automatically. Import or export a Markdown quest file.</span>
@@ -476,7 +494,7 @@ export default function App() {
                       disabled={busy}
                       onClick={() => handleDeleteStop(index)}
                     >
-                      <span aria-hidden="true">×</span>
+                      <FontAwesomeIcon icon={faXmark} />
                     </button>
                     <div className="stop-index">{String(index + 1).padStart(2, "0")}</div>
                     <div className="stop-content">
@@ -543,7 +561,10 @@ export default function App() {
                               Suggesting…
                             </>
                           ) : (
-                            "Suggest setting"
+                            <>
+                              <FontAwesomeIcon icon={faWandMagicSparkles} />
+                              Suggest setting
+                            </>
                           )}
                         </button>
                       </div>
@@ -572,9 +593,12 @@ export default function App() {
                               <span className="spinner" aria-hidden="true" />
                               Generating blocker…
                             </>
-                          ) : card.blocker
-                              ? "Regenerate blocker"
-                              : "Generate Blocker"}
+                          ) : (
+                            <>
+                              <FontAwesomeIcon icon={faWandMagicSparkles} />
+                              {card.blocker ? "Regenerate blocker" : "Generate Blocker"}
+                            </>
+                          )}
                         </button>
                         {card.blocker && (
                           <div className="blocker-result" aria-live="polite">
@@ -633,6 +657,7 @@ export default function App() {
                           setNewItemInput("");
                         }}
                       >
+                        <FontAwesomeIcon icon={faPlus} />
                         Insert item after
                       </button>
                       {insertAfterId === card.id && (
