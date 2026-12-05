@@ -749,51 +749,21 @@ h1 {
   gap: 12px;
 }
 
-.route-pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
+.route-window {
+  max-height: min(75vh, 1000px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px 2px 2px;
 }
 
-.route-pager-top {
-  margin-bottom: 14px;
+.route-window-track {
+  position: relative;
 }
 
-.route-pager-bottom {
-  justify-content: center;
-  margin-top: 16px;
-}
-
-.route-pager-range,
-.route-pager-page,
-.route-pager-size {
-  color: #77806d;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.route-pager-buttons {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.route-pager-size {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.route-pager-size select {
-  min-height: 32px;
-  padding: 0 8px;
-  border: 1px solid #cbd2c2;
-  border-radius: 8px;
-  color: #252b25;
-  background: #fff;
-  font-size: 0.8rem;
+.route-window-card {
+  position: absolute;
+  left: 0;
+  right: 0;
 }
 
 .stop-card {

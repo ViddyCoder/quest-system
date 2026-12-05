@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -16,9 +16,10 @@ import { LLM_ENABLED } from "./features";
 import { isValidMap } from "./questMarkdown";
 
 const SNIPPET_RADIUS = 40;
-const PAGE_SIZE_KEY = "quest-system:stops-per-page";
-const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 0]; // 0 shows every stop on one page
-const DEFAULT_PAGE_SIZE = 10;
+// The route list is windowed: only cards near the visible part of its scroll area are rendered.
+const ESTIMATED_CARD_HEIGHT = 460;
+const CARD_GAP = 12;
+const OVERSCAN = 2; // cards rendered beyond each edge of the visible area
 
 // The navigator's current stop for each quest, keyed by quest name: { [name]: stopIndex }.
 const ACTIVE_STOPS_KEY = "quest-system:active-stops";
@@ -35,16 +36,6 @@ function readActiveStops() {
 function loadActiveStop(quest) {
   const index = readActiveStops()[quest.name];
   return Number.isInteger(index) && index >= 0 && index < quest.cards.length ? index : 0;
-}
-
-function loadPageSize() {
-  try {
-    const stored = window.localStorage.getItem(PAGE_SIZE_KEY);
-    const size = Number(stored);
-    return stored !== null && PAGE_SIZE_OPTIONS.includes(size) ? size : DEFAULT_PAGE_SIZE;
-  } catch {
-    return DEFAULT_PAGE_SIZE;
-  }
 }
 
 // Splits text into plain and matching parts so matches can be wrapped in <mark>.
@@ -121,10 +112,15 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
   const [activeStopIndex, setActiveStopIndex] = useState(() => loadActiveStop(quest));
-  const [pageSize, setPageSize] = useState(loadPageSize);
-  const [currentPage, setCurrentPage] = useState(() =>
-    pageSize ? Math.floor(activeStopIndex / pageSize) : 0,
-  );
+  const [listScrollTop, setListScrollTop] = useState(0);
+  const [listHeight, setListHeight] = useState(0);
+  const [focusedCardId, setFocusedCardId] = useState("");
+  const [, setMeasureVersion] = useState(0);
+  const listRef = useRef(null);
+  const cardHeightsRef = useRef(new Map()); // card id -> measured height
+  const cardRefCallbacksRef = useRef(new Map()); // card id -> stable ref callback
+  const observedCardsRef = useRef(new Map()); // card id -> observed element
+  const resizeObserverRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef(null);
   const [selectedCellIndex, setSelectedCellIndex] = useState(-1);
@@ -306,15 +302,10 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
     stopEditingCell();
   }
 
-  // Moves the navigator to a stop and turns the list to the page that holds it.
+  // Moves the navigator to a stop and scrolls the route list to it if it is out of view.
   function goToStop(index) {
     setActiveStopIndex(index);
-    setCurrentPage(pageOf(index));
-  }
-
-  function handlePageSizeChange(size) {
-    setPageSize(size);
-    setCurrentPage(size ? Math.floor(Math.max(activeStopIndex, 0) / size) : 0);
+    scrollListToStop(index);
   }
 
   function handleEditActiveStop() {
@@ -322,8 +313,8 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
       return;
     }
 
-    // Render the stop's page before scrolling to its card.
-    flushSync(() => setCurrentPage(pageOf(activeStopIndex)));
+    // Bring the card into the route list's window so it is rendered before scrolling the page.
+    scrollListToStop(activeStopIndex, { alignTop: true });
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.getElementById(`stop-${activeStop.id}`)?.scrollIntoView({
@@ -333,23 +324,28 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
     document.getElementById(`item-${activeStop.id}`)?.focus({ preventScroll: true });
   }
 
-  function handleItemChange(index, item) {
-    const updatedCards = cards.map((card) => ({ ...card }));
-    const previousIndex = (index - 1 + updatedCards.length) % updatedCards.length;
+  function handleItemChange(cardId, item) {
+    setCards((current) => {
+      const index = current.findIndex((card) => card.id === cardId);
+      if (index < 0) {
+        return current;
+      }
 
-    updatedCards[index] = {
-      ...updatedCards[index],
-      item,
-      blocker: "",
-      blockerError: "",
-    };
-    updatedCards[previousIndex] = {
-      ...updatedCards[previousIndex],
-      blocker: "",
-      blockerError: "",
-    };
-
-    setCards(updatedCards);
+      const updatedCards = [...current];
+      const previousIndex = (index - 1 + updatedCards.length) % updatedCards.length;
+      updatedCards[index] = {
+        ...updatedCards[index],
+        item,
+        blocker: "",
+        blockerError: "",
+      };
+      updatedCards[previousIndex] = {
+        ...updatedCards[previousIndex],
+        blocker: "",
+        blockerError: "",
+      };
+      return updatedCards;
+    });
   }
 
   async function handleSuggestSetting(card) {
@@ -365,12 +361,20 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
         throw new Error("The model did not select a setting from the map.");
       }
 
-      updateCard(card.id, {
-        setting,
-        settingLoading: false,
-        blocker: card.setting === setting ? card.blocker : "",
-        blockerError: "",
-      });
+      // Compare with the card as it is now: its setting or blocker may have been edited meanwhile.
+      setCards((current) =>
+        current.map((currentCard) =>
+          currentCard.id === card.id
+            ? {
+                ...currentCard,
+                setting,
+                settingLoading: false,
+                blocker: currentCard.setting === setting ? currentCard.blocker : "",
+                blockerError: "",
+              }
+            : currentCard,
+        ),
+      );
     } catch (error) {
       updateCard(card.id, {
         settingLoading: false,
@@ -425,22 +429,146 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   }
 
   const activeStop = cards[activeStopIndex] || null;
-  const pageCount = pageSize ? Math.max(1, Math.ceil(cards.length / pageSize)) : 1;
-  const page = Math.min(currentPage, pageCount - 1);
-  const pageStart = pageSize ? page * pageSize : 0;
-  const pageCards = pageSize ? cards.slice(pageStart, pageStart + pageSize) : cards;
-
-  function pageOf(index) {
-    return pageSize ? Math.floor(Math.max(index, 0) / pageSize) : 0;
+  function cardHeight(card) {
+    return cardHeightsRef.current.get(card.id) ?? ESTIMATED_CARD_HEIGHT;
   }
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(PAGE_SIZE_KEY, String(pageSize));
-    } catch {
-      // The preference is optional; ignore storage failures.
+  const cardOffsets = [];
+  let routeHeight = 0;
+  cards.forEach((card, index) => {
+    cardOffsets.push(routeHeight);
+    routeHeight += cardHeight(card) + (index < cards.length - 1 ? CARD_GAP : 0);
+  });
+
+  // Index of the last card starting at or above a scroll position.
+  function cardIndexAt(y) {
+    let low = 0;
+    let high = cards.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (cardOffsets[mid] <= y) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
     }
-  }, [pageSize]);
+    return low;
+  }
+
+  const renderedIndices = new Set();
+  if (cards.length > 0) {
+    const first = Math.max(0, cardIndexAt(listScrollTop) - OVERSCAN);
+    const last = Math.min(
+      cards.length - 1,
+      cardIndexAt(listScrollTop + (listHeight || ESTIMATED_CARD_HEIGHT * 2)) + OVERSCAN,
+    );
+    for (let index = first; index <= last; index += 1) {
+      renderedIndices.add(index);
+    }
+  }
+  // Keep a card that holds focus or an open insert form mounted even when scrolled away.
+  for (const id of [focusedCardId, insertAfterId]) {
+    const index = id ? cards.findIndex((card) => card.id === id) : -1;
+    if (index >= 0) {
+      renderedIndices.add(index);
+    }
+  }
+  const renderedCards = [...renderedIndices].sort((a, b) => a - b);
+
+  function getResizeObserver() {
+    if (!resizeObserverRef.current && typeof ResizeObserver !== "undefined") {
+      resizeObserverRef.current = new ResizeObserver((entries) => {
+        const list = listRef.current;
+        let changed = false;
+        let scrollAdjust = 0;
+
+        for (const entry of entries) {
+          const id = entry.target.dataset.cardId;
+          const height = entry.target.offsetHeight;
+          if (!id || height === 0) {
+            continue;
+          }
+
+          const previous = cardHeightsRef.current.get(id) ?? ESTIMATED_CARD_HEIGHT;
+          if (height !== previous) {
+            // Keep the view steady when a card above the visible area changes height.
+            if (list && entry.target.offsetTop + previous <= list.scrollTop) {
+              scrollAdjust += height - previous;
+            }
+            changed = true;
+          }
+          cardHeightsRef.current.set(id, height);
+        }
+
+        if (scrollAdjust && list) {
+          list.scrollTop += scrollAdjust;
+        }
+        if (changed) {
+          setMeasureVersion((version) => version + 1);
+        }
+      });
+    }
+    return resizeObserverRef.current;
+  }
+
+  // One stable ref callback per card, so cards are observed only when they mount or unmount.
+  function cardRef(id) {
+    let callback = cardRefCallbacksRef.current.get(id);
+    if (!callback) {
+      callback = (element) => {
+        const observer = getResizeObserver();
+        const previous = observedCardsRef.current.get(id);
+        if (previous && previous !== element) {
+          observer?.unobserve(previous);
+          observedCardsRef.current.delete(id);
+        }
+        if (element) {
+          observedCardsRef.current.set(id, element);
+          observer?.observe(element);
+        }
+      };
+      cardRefCallbacksRef.current.set(id, callback);
+    }
+    return callback;
+  }
+
+  function scrollListToStop(index, { alignTop = false } = {}) {
+    const list = listRef.current;
+    if (!list || index < 0 || index >= cards.length) {
+      return;
+    }
+
+    const top = cardOffsets[index];
+    const bottom = top + cardHeight(cards[index]);
+    const inView = top >= list.scrollTop && bottom <= list.scrollTop + list.clientHeight;
+    if (alignTop || !inView) {
+      list.scrollTop = top;
+      flushSync(() => setListScrollTop(list.scrollTop));
+    }
+  }
+
+  // Open the list at the remembered stop.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (list && activeStopIndex > 0) {
+      list.scrollTop = activeStopIndex * (ESTIMATED_CARD_HEIGHT + CARD_GAP);
+      setListScrollTop(list.scrollTop);
+    }
+    // Only on mount; later moves go through goToStop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => setListHeight(list.clientHeight));
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => () => resizeObserverRef.current?.disconnect(), []);
 
   // Remember the navigator's stop so a reload (or returning to this tab) reopens it.
   useEffect(() => {
@@ -454,58 +582,6 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
     }
   }, [quest.name, activeStopIndex]);
 
-  function renderPager(placement) {
-    const first = cards.length === 0 ? 0 : pageStart + 1;
-    const last = pageStart + pageCards.length;
-
-    return (
-      <nav className={`route-pager route-pager-${placement}`} aria-label={`Route pages (${placement})`}>
-        <span className="route-pager-range">
-          {first}–{last} of {cards.length} {cards.length === 1 ? "stop" : "stops"}
-        </span>
-        {pageCount > 1 && (
-          <div className="route-pager-buttons">
-            <button
-              className="navigation-button"
-              type="button"
-              aria-label="Previous page"
-              disabled={page === 0}
-              onClick={() => setCurrentPage(page - 1)}
-            >
-              <FontAwesomeIcon icon={faChevronLeft} />
-            </button>
-            <span className="route-pager-page">
-              Page {page + 1} of {pageCount}
-            </span>
-            <button
-              className="navigation-button"
-              type="button"
-              aria-label="Next page"
-              disabled={page >= pageCount - 1}
-              onClick={() => setCurrentPage(page + 1)}
-            >
-              <FontAwesomeIcon icon={faChevronRight} />
-            </button>
-          </div>
-        )}
-        {placement === "top" && (
-          <label className="route-pager-size">
-            Stops per page
-            <select
-              value={pageSize}
-              onChange={(event) => handlePageSizeChange(Number(event.target.value))}
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={size}>
-                  {size || "All"}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </nav>
-    );
-  }
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const searchResults = normalizedQuery
     ? cards
@@ -932,16 +1008,43 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
         <section className="route-section" aria-label="Generated placements">
           <div className="route-heading">
             <h2>Your route</h2>
+            <div className="route-actions">
+              <span>
+                {cards.length} {cards.length === 1 ? "stop" : "stops"}
+              </span>
+            </div>
           </div>
-          {renderPager("top")}
 
-          <div className="route-list">
-            {pageCards.map((card, pageIndex) => {
-              const index = pageStart + pageIndex;
+          <div
+            className="route-window"
+            ref={listRef}
+            onScroll={(event) => setListScrollTop(event.currentTarget.scrollTop)}
+            onFocus={(event) => {
+              const cardElement = event.target.closest("[data-card-id]");
+              if (cardElement) {
+                setFocusedCardId(cardElement.dataset.cardId);
+              }
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setFocusedCardId("");
+              }
+            }}
+          >
+            <div className="route-window-track" style={{ height: routeHeight }}>
+            {renderedCards.map((index) => {
+              const card = cards[index];
               const nextCard = cards[(index + 1) % cards.length];
 
               return (
-                <article className="stop-card" id={`stop-${card.id}`} key={card.id}>
+                <div
+                  className="route-window-card"
+                  key={card.id}
+                  data-card-id={card.id}
+                  ref={cardRef(card.id)}
+                  style={{ top: cardOffsets[index] }}
+                >
+                <article className="stop-card" id={`stop-${card.id}`}>
                   <button
                     className="delete-stop-button"
                     type="button"
@@ -963,14 +1066,8 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                       className="item-editor"
                       id={`item-${card.id}`}
                       value={card.item}
-                      onChange={(event) => handleItemChange(index, event.target.value)}
+                      onChange={(event) => handleItemChange(card.id, event.target.value)}
                       required
-                      disabled={
-                        cards.some(
-                          (currentCard) =>
-                            currentCard.settingLoading || currentCard.blockerLoading,
-                        )
-                      }
                     />
 
                     <label className="setting-label" htmlFor={`setting-${card.id}`}>
@@ -1167,10 +1264,11 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                     )}
                   </div>
                 </article>
+                </div>
               );
             })}
+            </div>
           </div>
-          {pageCount > 1 && renderPager("bottom")}
         </section>
       )}
     </>
