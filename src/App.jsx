@@ -17,6 +17,17 @@ import {
 import QuestEditor, { toCards } from "./QuestEditor";
 
 const STORAGE_KEY = "quest-system:quest";
+// Quest ids are regenerated on every load, so the open tab is remembered by its (unique) name.
+const ACTIVE_QUEST_KEY = "quest-system:active-quest";
+
+function loadActiveQuestId(quests) {
+  try {
+    const name = window.localStorage.getItem(ACTIVE_QUEST_KEY);
+    return (quests.find((quest) => quest.name === name) || quests[0]).id;
+  } catch {
+    return quests[0].id;
+  }
+}
 let nextQuestId = 0;
 
 function toQuest({ name, mapSetting = "", settings, cards }) {
@@ -79,7 +90,7 @@ function isQuestBusy(quest) {
 export default function App() {
   const [initial] = useState(loadInitialQuests);
   const [quests, setQuests] = useState(initial.quests);
-  const [activeQuestId, setActiveQuestId] = useState(initial.quests[0].id);
+  const [activeQuestId, setActiveQuestId] = useState(() => loadActiveQuestId(initial.quests));
   const [mapError, setMapError] = useState(initial.error);
   const [storageError, setStorageError] = useState("");
   const [fileMessage, setFileMessage] = useState("");
@@ -94,6 +105,15 @@ export default function App() {
   const activeQuest = quests.find((quest) => quest.id === activeQuestId) || quests[0];
   const allMapsValid = quests.every((quest) => isValidMap(quest.settings));
   const anyBusy = quests.some(isQuestBusy);
+
+  // Remember the open tab, including after it is renamed.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ACTIVE_QUEST_KEY, activeQuest.name);
+    } catch {
+      // Remembering the tab is optional; ignore storage failures.
+    }
+  }, [activeQuest.name]);
 
   // Persist every change to localStorage in the same Markdown format used by Import/Export.
   useEffect(() => {
