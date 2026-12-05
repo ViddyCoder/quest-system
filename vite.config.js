@@ -154,6 +154,8 @@ export default defineConfig(({ mode }) => {
   const bionicApiKey = env.BIONIC_API_KEY || "dummy";
 
   return {
+    // GitHub Pages serves a project site from /<repo>/; the deploy workflow sets BASE_PATH.
+    base: env.BASE_PATH || "/",
     plugins: [
       react(),
       {

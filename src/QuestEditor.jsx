@@ -10,6 +10,7 @@ import {
   faWandMagicSparkles,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
+import { LLM_ENABLED } from "./features";
 import { isValidMap } from "./questMarkdown";
 
 const EMPTY_STOP = { item: "", setting: "", blocker: "", notes: "" };
@@ -399,26 +400,28 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
             </div>
           )}
         </div>
-        <button
-          className="blocker-button suggest-layout-button"
-          type="button"
-          disabled={
-            busy || editingMapSetting || editingCellIndex >= 0 || !quest.mapSetting?.trim()
-          }
-          onClick={handleSuggestLayout}
-        >
-          {layoutLoading ? (
-            <>
-              <span className="spinner" aria-hidden="true" />
-              Suggesting layout…
-            </>
-          ) : (
-            <>
-              <FontAwesomeIcon icon={faWandMagicSparkles} />
-              Suggest Layout
-            </>
-          )}
-        </button>
+        {LLM_ENABLED && (
+          <button
+            className="blocker-button suggest-layout-button"
+            type="button"
+            disabled={
+              busy || editingMapSetting || editingCellIndex >= 0 || !quest.mapSetting?.trim()
+            }
+            onClick={handleSuggestLayout}
+          >
+            {layoutLoading ? (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                Suggesting layout…
+              </>
+            ) : (
+              <>
+                <FontAwesomeIcon icon={faWandMagicSparkles} />
+                Suggest Layout
+              </>
+            )}
+          </button>
+        )}
       </section>
       {quest.layoutError && (
         <p className="inline-error" role="alert">
@@ -685,30 +688,32 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                           </option>
                         ))}
                       </select>
-                      <button
-                        className="secondary-button suggest-setting-button"
-                        type="button"
-                        disabled={
-                          !card.item.trim() ||
-                          !mapReady ||
-                          layoutLoading ||
-                          card.settingLoading ||
-                          card.blockerLoading
-                        }
-                        onClick={() => handleSuggestSetting(card)}
-                      >
-                        {card.settingLoading ? (
-                          <>
-                            <span className="spinner" aria-hidden="true" />
-                            Suggesting…
-                          </>
-                        ) : (
-                          <>
-                            <FontAwesomeIcon icon={faWandMagicSparkles} />
-                            Suggest setting
-                          </>
-                        )}
-                      </button>
+                      {LLM_ENABLED && (
+                        <button
+                          className="secondary-button suggest-setting-button"
+                          type="button"
+                          disabled={
+                            !card.item.trim() ||
+                            !mapReady ||
+                            layoutLoading ||
+                            card.settingLoading ||
+                            card.blockerLoading
+                          }
+                          onClick={() => handleSuggestSetting(card)}
+                        >
+                          {card.settingLoading ? (
+                            <>
+                              <span className="spinner" aria-hidden="true" />
+                              Suggesting…
+                            </>
+                          ) : (
+                            <>
+                              <FontAwesomeIcon icon={faWandMagicSparkles} />
+                              Suggest setting
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
 
                     {card.settingError && (
@@ -718,32 +723,34 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                     )}
 
                     <div className="blocker-area">
-                      <button
-                        className="blocker-button"
-                        type="button"
-                        disabled={
-                          !card.setting ||
-                          !card.item.trim() ||
-                          !nextCard.item.trim() ||
-                          card.blockerLoading ||
-                          layoutLoading ||
-                          Boolean(insertAfterId)
-                        }
-                        onClick={() => handleGenerateBlocker(card, nextCard)}
-                      >
-                        {card.blockerLoading ? (
-                          <>
-                            <span className="spinner" aria-hidden="true" />
-                            Generating blocker…
-                          </>
-                        ) : (
-                          <>
-                            <FontAwesomeIcon icon={faWandMagicSparkles} />
-                            {card.blocker ? "Regenerate blocker" : "Generate Blocker"}
-                          </>
-                        )}
-                      </button>
-                      {card.blocker && (
+                      {LLM_ENABLED && (
+                        <button
+                          className="blocker-button"
+                          type="button"
+                          disabled={
+                            !card.setting ||
+                            !card.item.trim() ||
+                            !nextCard.item.trim() ||
+                            card.blockerLoading ||
+                            layoutLoading ||
+                            Boolean(insertAfterId)
+                          }
+                          onClick={() => handleGenerateBlocker(card, nextCard)}
+                        >
+                          {card.blockerLoading ? (
+                            <>
+                              <span className="spinner" aria-hidden="true" />
+                              Generating blocker…
+                            </>
+                          ) : (
+                            <>
+                              <FontAwesomeIcon icon={faWandMagicSparkles} />
+                              {card.blocker ? "Regenerate blocker" : "Generate Blocker"}
+                            </>
+                          )}
+                        </button>
+                      )}
+                      {(card.blocker || !LLM_ENABLED) && (
                         <div className="blocker-result" aria-live="polite">
                           <span>BLOCKER</span>
                           <textarea
