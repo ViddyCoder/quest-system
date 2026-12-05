@@ -81,7 +81,6 @@ export default function App() {
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
   const [activeStopIndex, setActiveStopIndex] = useState(0);
-  const [expandedNotesId, setExpandedNotesId] = useState("");
   const generationRef = useRef(0);
   const importInputRef = useRef(null);
 
@@ -289,7 +288,6 @@ export default function App() {
       setActiveStopIndex(0);
       setInsertAfterId("");
       setNewItemInput("");
-      setExpandedNotesId("");
       setFileMessage(
         `Imported ${restoredCards.length} ${restoredCards.length === 1 ? "stop" : "stops"} from ${file.name}`,
       );
@@ -397,40 +395,18 @@ export default function App() {
                     </div>
                   </div>
                 </div>
-                {activeStop.blocker && (
-                  <div className="summary-blocker">
-                    <span>Blocker</span>
-                    <p>{activeStop.blocker}</p>
+                <div className="summary-aside">
+                  {activeStop.blocker && (
+                    <div className="summary-blocker">
+                      <span>Blocker</span>
+                      <p>{activeStop.blocker}</p>
+                    </div>
+                  )}
+                  <div className="summary-blocker summary-notes">
+                    <span>Notes</span>
+                    <p>{activeStop.notes?.trim() || "No notes"}</p>
                   </div>
-                )}
-              </div>
-              <div className="summary-notes">
-                <button
-                  className="summary-notes-toggle"
-                  type="button"
-                  aria-expanded={expandedNotesId === activeStop.id}
-                  aria-controls={`summary-notes-${activeStop.id}`}
-                  aria-label={
-                    expandedNotesId === activeStop.id ? "Hide notes" : "Show notes"
-                  }
-                  onClick={() =>
-                    setExpandedNotesId((current) =>
-                      current === activeStop.id ? "" : activeStop.id,
-                    )
-                  }
-                >
-                  <span aria-hidden="true">
-                    {expandedNotesId === activeStop.id ? "↑" : "↓"}
-                  </span>
-                  Notes
-                </button>
-                <p
-                  className="summary-notes-text"
-                  id={`summary-notes-${activeStop.id}`}
-                  hidden={expandedNotesId !== activeStop.id}
-                >
-                  {activeStop.notes?.trim() || "No notes for this stop."}
-                </p>
+                </div>
               </div>
             </div>
           ) : (

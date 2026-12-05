@@ -222,10 +222,17 @@ h1 {
   text-overflow: ellipsis;
 }
 
-.summary-blocker {
+.summary-aside {
+  display: grid;
+  align-content: start;
+  gap: 8px;
   min-width: 0;
   padding-left: 16px;
   border-left: 1px solid #dce1d4;
+}
+
+.summary-notes p {
+  white-space: pre-wrap;
 }
 
 .summary-blocker p {
@@ -234,47 +241,6 @@ h1 {
   font-size: 0.77rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
-}
-
-.summary-notes {
-  margin-top: 8px;
-}
-
-.summary-notes-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  color: #526844;
-  background: transparent;
-  font-size: 0.76rem;
-  font-weight: 800;
-}
-
-.summary-notes-toggle:hover {
-  color: #344a2a;
-}
-
-.summary-notes-toggle span {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid #cbd2c2;
-  border-radius: 50%;
-  background: #fff;
-  font-size: 0.85rem;
-  line-height: 1;
-}
-
-.summary-notes-text {
-  margin: 6px 0 0;
-  color: #66705e;
-  font-size: 0.77rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .navigation-empty {
@@ -730,7 +696,7 @@ h1 {
     gap: 8px;
   }
 
-  .summary-blocker {
+  .summary-aside {
     padding-left: 0;
     border-left: 0;
   }
