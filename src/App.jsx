@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBackwardFast,
   faChevronLeft,
+  faCheck,
   faChevronRight,
   faFileExport,
   faFileImport,
@@ -93,6 +94,12 @@ export default function App() {
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
   const [activeStopIndex, setActiveStopIndex] = useState(0);
+  const [selectedCellIndex, setSelectedCellIndex] = useState(-1);
+  const [editingCellIndex, setEditingCellIndex] = useState(-1);
+  const [cellNameInput, setCellNameInput] = useState("");
+  const [cellEditError, setCellEditError] = useState("");
+  // Tracks the cell being renamed so a blur fired after Enter or Escape is ignored.
+  const editingCellRef = useRef(-1);
   const generationRef = useRef(0);
   const importInputRef = useRef(null);
 
@@ -150,6 +157,62 @@ export default function App() {
       setInsertAfterId("");
       setNewItemInput("");
     }
+  }
+
+  function handleSelectCell(index) {
+    if (editingCellIndex >= 0) {
+      return;
+    }
+    setSelectedCellIndex((current) => (current === index ? -1 : index));
+  }
+
+  function startEditingCell(index) {
+    setSelectedCellIndex(index);
+    editingCellRef.current = index;
+    setEditingCellIndex(index);
+    setCellNameInput(settings[index]);
+    setCellEditError("");
+  }
+
+  function stopEditingCell() {
+    editingCellRef.current = -1;
+    setEditingCellIndex(-1);
+    setCellNameInput("");
+    setCellEditError("");
+  }
+
+  // Renames a map cell and moves every stop that used the old name onto the new one.
+  function handleRenameCell(index) {
+    if (editingCellRef.current !== index) {
+      return;
+    }
+
+    const oldName = settings[index];
+    const newName = cellNameInput.trim();
+
+    if (!newName || newName === oldName) {
+      stopEditingCell();
+      return;
+    }
+
+    const duplicate = settings.some(
+      (setting, settingIndex) =>
+        settingIndex !== index && setting.toLowerCase() === newName.toLowerCase(),
+    );
+    if (duplicate) {
+      setCellEditError(`"${newName}" is already on the map.`);
+      return;
+    }
+
+    setSettings((current) =>
+      current.map((setting, settingIndex) => (settingIndex === index ? newName : setting)),
+    );
+    setCards((current) =>
+      current.map((card) =>
+        card.setting === oldName ? { ...card, setting: newName } : card,
+      ),
+    );
+    stopEditingCell();
   }
 
   function handleEditActiveStop() {
@@ -322,16 +385,99 @@ export default function App() {
         </header>
 
         <section className="map-panel" aria-label="Quest map">
-          {settings.map((setting, index) => (
-            <div
-              className={`map-cell${activeStop?.setting === setting ? " is-active" : ""}`}
-              key={`${setting}-${index}`}
-              aria-current={activeStop?.setting === setting ? "location" : undefined}
-            >
-              <span>{setting}</span>
-            </div>
-          ))}
+          {settings.map((setting, index) => {
+            const isActive = activeStop?.setting === setting;
+            const isSelected = selectedCellIndex === index;
+            const isEditing = editingCellIndex === index;
+            const className = [
+              "map-cell",
+              isActive && "is-active",
+              isSelected && "is-selected",
+            ]
+              .filter(Boolean)
+              .join(" ");
+
+            return (
+              <div
+                className={className}
+                key={index}
+                aria-current={isActive ? "location" : undefined}
+                onClick={() => handleSelectCell(index)}
+              >
+                {isEditing ? (
+                  <form
+                    className="map-cell-edit"
+                    autoComplete="off"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      handleRenameCell(index);
+                    }}
+                  >
+                    <input
+                      autoComplete="off"
+                      aria-label={`Rename ${setting}`}
+                      value={cellNameInput}
+                      onChange={(event) => {
+                        setCellNameInput(event.target.value);
+                        setCellEditError("");
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          stopEditingCell();
+                        }
+                      }}
+                      onBlur={() => handleRenameCell(index)}
+                      autoFocus
+                    />
+                    <button
+                      className="map-cell-icon-button"
+                      type="submit"
+                      aria-label="Save name"
+                      title="Save name"
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      <FontAwesomeIcon icon={faCheck} />
+                    </button>
+                  </form>
+                ) : (
+                  <div className="map-cell-name">
+                    <button
+                      className="map-cell-select"
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleSelectCell(index);
+                      }}
+                    >
+                      {setting}
+                    </button>
+                    {isSelected && (
+                      <button
+                        className="map-cell-icon-button"
+                        type="button"
+                        aria-label={`Rename ${setting}`}
+                        title="Rename"
+                        disabled={busy}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          startEditingCell(index);
+                        }}
+                      >
+                        <FontAwesomeIcon icon={faPen} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </section>
+        {cellEditError && (
+          <p className="inline-error" role="alert">
+            {cellEditError}
+          </p>
+        )}
         {mapError && (
           <p className="inline-error" role="alert">
             {mapError}

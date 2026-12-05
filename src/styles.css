@@ -122,6 +122,66 @@ h1 {
   color: #2f4728;
 }
 
+.map-cell {
+  cursor: pointer;
+}
+
+.map-cell.is-selected {
+  border-color: #9aab89;
+}
+
+.map-cell-name,
+.map-cell-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.map-cell-select {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.map-cell-edit input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid #9aab89;
+  border-radius: 7px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+
+.map-cell-edit input:focus {
+  outline: 3px solid rgba(95, 121, 67, 0.16);
+}
+
+.map-cell-icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #cbd2c2;
+  border-radius: 50%;
+  color: #526844;
+  background: #fff;
+  font-size: 0.72rem;
+}
+
+.map-cell-icon-button:hover:not(:disabled) {
+  background: #f3f6ef;
+}
+
 .map-status {
   margin: 8px 0 0;
   color: #77806d;
