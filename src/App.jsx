@@ -297,47 +297,6 @@ export default function App() {
           {quests.map((quest) => {
             const isActive = quest.id === activeQuest.id;
 
-            if (quest.id === editingTabId) {
-              return (
-                <form
-                  className="quest-tab is-active"
-                  key={quest.id}
-                  autoComplete="off"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    handleRenameTab(quest);
-                  }}
-                >
-                  <input
-                    className="quest-tab-input"
-                    autoComplete="off"
-                    aria-label={`Rename ${quest.name}`}
-                    value={tabNameInput}
-                    onChange={(event) => {
-                      setTabNameInput(event.target.value);
-                      setTabEditError("");
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        stopRenamingTab();
-                      }
-                    }}
-                    onBlur={() => handleRenameTab(quest)}
-                    autoFocus
-                  />
-                  <button
-                    className="quest-tab-icon"
-                    type="submit"
-                    aria-label="Save quest name"
-                    title="Save name"
-                    onMouseDown={(event) => event.preventDefault()}
-                  >
-                    <FontAwesomeIcon icon={faCheck} />
-                  </button>
-                </form>
-              );
-            }
-
             return (
               <div className={`quest-tab${isActive ? " is-active" : ""}`} key={quest.id}>
                 <button
@@ -348,17 +307,6 @@ export default function App() {
                 >
                   {quest.name}
                 </button>
-                {isActive && (
-                  <button
-                    className="quest-tab-icon"
-                    type="button"
-                    aria-label={`Rename ${quest.name}`}
-                    title="Rename quest"
-                    onClick={() => startRenamingTab(quest)}
-                  >
-                    <FontAwesomeIcon icon={faPen} />
-                  </button>
-                )}
               </div>
             );
           })}
@@ -367,6 +315,63 @@ export default function App() {
             New quest
           </button>
         </nav>
+
+        <section className="map-builder quest-name-panel" aria-label="Quest name">
+          <div className="map-builder-setting">
+            <span className="map-builder-label" id="quest-name-label">
+              Quest name
+            </span>
+            {editingTabId === activeQuest.id ? (
+              <form
+                className="map-builder-edit"
+                autoComplete="off"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleRenameTab(activeQuest);
+                }}
+              >
+                <input
+                  autoComplete="off"
+                  aria-labelledby="quest-name-label"
+                  value={tabNameInput}
+                  onChange={(event) => {
+                    setTabNameInput(event.target.value);
+                    setTabEditError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      stopRenamingTab();
+                    }
+                  }}
+                  onBlur={() => handleRenameTab(activeQuest)}
+                  autoFocus
+                />
+                <button
+                  className="map-cell-icon-button"
+                  type="submit"
+                  aria-label="Save quest name"
+                  title="Save"
+                  onMouseDown={(event) => event.preventDefault()}
+                >
+                  <FontAwesomeIcon icon={faCheck} />
+                </button>
+              </form>
+            ) : (
+              <div className="map-builder-value">
+                <strong>{activeQuest.name}</strong>
+                <button
+                  className="map-cell-icon-button"
+                  type="button"
+                  aria-label="Edit quest name"
+                  title="Edit quest name"
+                  onClick={() => startRenamingTab(activeQuest)}
+                >
+                  <FontAwesomeIcon icon={faPen} />
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
         {tabEditError && (
           <p className="inline-error" role="alert">
             {tabEditError}

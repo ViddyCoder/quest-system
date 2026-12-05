@@ -100,7 +100,7 @@ h1 {
   align-items: center;
   gap: 4px;
   min-height: 36px;
-  padding: 0 6px 0 12px;
+  padding: 0 12px;
   border: 1px solid #d5d9cd;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.58);
@@ -115,7 +115,7 @@ h1 {
 .quest-tab-select {
   max-width: 220px;
   overflow: hidden;
-  padding: 0 6px 0 0;
+  padding: 0;
   border: 0;
   color: #414a3b;
   background: transparent;
@@ -127,38 +127,6 @@ h1 {
 
 .quest-tab.is-active .quest-tab-select {
   color: #2f4728;
-}
-
-.quest-tab-input {
-  width: 160px;
-  padding: 4px 7px;
-  border: 1px solid #9aab89;
-  border-radius: 7px;
-  color: #252b25;
-  background: #fff;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.quest-tab-input:focus {
-  outline: 3px solid rgba(95, 121, 67, 0.16);
-}
-
-.quest-tab-icon {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: #526844;
-  background: transparent;
-  font-size: 0.72rem;
-}
-
-.quest-tab-icon:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.8);
 }
 
 .quest-tab-add {
