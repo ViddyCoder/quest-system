@@ -2,21 +2,43 @@ import { useEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck,
+  faCloud,
+  faFileCirclePlus,
   faFileExport,
   faFileImport,
+  faFolderOpen,
+  faLinkSlash,
   faPen,
   faPlus,
+  faRotate,
   faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
 import defaultQuestMarkdown from "../saved-quest.md?raw";
 import {
   isValidMap,
   parseQuestsMarkdown,
+  serializeQuestsBody,
   serializeQuestsMarkdown,
 } from "./questMarkdown";
+import {
+  FILE_SYNC_SUPPORTED,
+  NEW_FILE_SUPPORTED,
+  checkPermission,
+  forgetHandle,
+  getSyncedHash,
+  hashText,
+  loadSavedHandle,
+  pickExistingFile,
+  pickNewFile,
+  readFile,
+  saveHandle,
+  setSyncedHash,
+  writeFile,
+} from "./fileSync";
 import QuestEditor, { toCards } from "./QuestEditor";
 
 const STORAGE_KEY = "quest-system:quest";
+const SYNC_DELAY_MS = 1200; // wait this long after the last edit before saving to the synced file
 // Quest ids are regenerated on every load, so the open tab is remembered by its (unique) name.
 const ACTIVE_QUEST_KEY = "quest-system:active-quest";
 
@@ -80,6 +102,14 @@ function isNameTaken(quests, name, exceptId) {
   );
 }
 
+function questsHash(quests) {
+  return hashText(serializeQuestsBody(quests));
+}
+
+function timeNow() {
+  return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 function isQuestBusy(quest) {
   return (
     quest.layoutLoading ||
@@ -101,10 +131,23 @@ export default function App() {
   // Tracks the tab being renamed so a blur fired after Enter or Escape is ignored.
   const editingTabRef = useRef("");
   const importInputRef = useRef(null);
+  const [syncHandle, setSyncHandle] = useState(null);
+  // kind: idle | synced | loaded | waiting | needs-permission | conflict | error
+  const [syncStatus, setSyncStatus] = useState({ kind: "idle", text: "" });
+  const syncHandleRef = useRef(null);
+  const syncingRef = useRef(false);
+  const syncAgainRef = useRef(false);
+  const conflictQuestsRef = useRef(null); // the file's quests while a conflict awaits a choice
+  const questsRef = useRef(quests);
+  const anyBusyRef = useRef(false);
+  const activeNameRef = useRef("");
 
   const activeQuest = quests.find((quest) => quest.id === activeQuestId) || quests[0];
   const allMapsValid = quests.every((quest) => isValidMap(quest.settings));
   const anyBusy = quests.some(isQuestBusy);
+  questsRef.current = quests;
+  anyBusyRef.current = anyBusy;
+  activeNameRef.current = activeQuest.name;
 
   // Remember the open tab, including after it is renamed.
   useEffect(() => {
@@ -128,6 +171,186 @@ export default function App() {
       setStorageError(`Changes could not be saved in this browser: ${error.message}`);
     }
   }, [quests, allMapsValid]);
+
+  // Replaces the quests with the file's, staying on the same tab when it still exists.
+  function applyFileQuests(fileQuests) {
+    const loaded = fileQuests.map(toQuest);
+    setQuests(loaded);
+    setActiveQuestId(
+      (loaded.find((quest) => quest.name === activeNameRef.current) || loaded[0]).id,
+    );
+    setMapError("");
+    stopRenamingTab();
+  }
+
+  // Compares this browser's quests, the file's and the copy from the last sync, then saves to
+  // the file, loads from it, or asks which to keep when both changed.
+  async function syncWithFile(handle, { requestPermission = false } = {}) {
+    if (!handle) {
+      return;
+    }
+    if (syncingRef.current) {
+      syncAgainRef.current = true;
+      return;
+    }
+
+    syncingRef.current = true;
+    try {
+      const permission = await checkPermission(handle, { request: requestPermission });
+      if (permission !== "granted") {
+        setSyncStatus({
+          kind: "needs-permission",
+          text: `Allow access to ${handle.name} to keep syncing.`,
+        });
+        return;
+      }
+
+      const text = await readFile(handle);
+      const fileQuests = text.trim() ? parseQuestsMarkdown(text) : null;
+      const fileHash = fileQuests ? questsHash(fileQuests) : null;
+      const local = questsRef.current;
+      const localHash = questsHash(local);
+      const syncedHash = getSyncedHash();
+      conflictQuestsRef.current = null;
+
+      if (fileHash === localHash) {
+        setSyncedHash(localHash);
+        setSyncStatus({ kind: "synced", text: `Up to date · ${timeNow()}` });
+      } else if (!fileQuests || fileHash === syncedHash) {
+        // Only this browser changed: save to the file.
+        if (!local.every((quest) => isValidMap(quest.settings))) {
+          return;
+        }
+        await writeFile(handle, serializeQuestsMarkdown(local));
+        setSyncedHash(localHash);
+        setSyncStatus({ kind: "synced", text: `Saved · ${timeNow()}` });
+      } else if (localHash === syncedHash) {
+        // Only the file changed (another device saved): load it.
+        if (anyBusyRef.current) {
+          setSyncStatus({
+            kind: "waiting",
+            text: "The file changed on another device. It will load when generating finishes.",
+          });
+          return;
+        }
+        applyFileQuests(fileQuests);
+        setSyncedHash(fileHash);
+        setSyncStatus({
+          kind: "loaded",
+          text: `Loaded changes from another device · ${timeNow()}`,
+        });
+      } else {
+        conflictQuestsRef.current = fileQuests;
+        setSyncStatus({
+          kind: "conflict",
+          text: `This browser and ${handle.name} both changed since they last synced. Choose which to keep; the other is replaced.`,
+        });
+      }
+    } catch (error) {
+      setSyncStatus({
+        kind: "error",
+        text: `Could not sync with ${handle.name}: ${error.message}`,
+      });
+    } finally {
+      syncingRef.current = false;
+      if (syncAgainRef.current) {
+        syncAgainRef.current = false;
+        setTimeout(() => syncWithFile(syncHandleRef.current), 0);
+      }
+    }
+  }
+
+  async function connectFile(pick) {
+    setFileMessage("");
+    setFileError("");
+
+    let handle;
+    try {
+      handle = await pick();
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        setFileError(`Could not open the file: ${error.message}`);
+      }
+      return;
+    }
+
+    // A newly chosen file has no sync history, so any difference is resolved by asking.
+    setSyncedHash(null);
+    try {
+      await checkPermission(handle, { request: true });
+    } catch {
+      // Asked again from the Reconnect button if needed.
+    }
+    const remembered = await saveHandle(handle);
+    syncHandleRef.current = handle;
+    setSyncHandle(handle);
+    if (!remembered) {
+      setFileMessage("This browser can't remember the file, so you'll pick it again next visit.");
+    }
+    await syncWithFile(handle);
+  }
+
+  async function disconnectFile() {
+    await forgetHandle();
+    syncHandleRef.current = null;
+    conflictQuestsRef.current = null;
+    setSyncHandle(null);
+    setSyncStatus({ kind: "idle", text: "" });
+  }
+
+  function keepBrowserVersion() {
+    // Treat the file as unchanged so this browser's quests are written over it.
+    if (conflictQuestsRef.current) {
+      setSyncedHash(questsHash(conflictQuestsRef.current));
+    }
+    syncWithFile(syncHandle);
+  }
+
+  function takeFileVersion() {
+    // Treat this browser as unchanged so the file's quests are loaded.
+    setSyncedHash(questsHash(questsRef.current));
+    syncWithFile(syncHandle);
+  }
+
+  // Reconnect to the file remembered from the last visit.
+  useEffect(() => {
+    if (!FILE_SYNC_SUPPORTED) {
+      return;
+    }
+    loadSavedHandle().then((handle) => {
+      if (handle) {
+        syncHandleRef.current = handle;
+        setSyncHandle(handle);
+      }
+    });
+  }, []);
+
+  // Sync shortly after edits stop. Paused while a conflict waits for a choice.
+  useEffect(() => {
+    if (!syncHandle || syncStatus.kind === "conflict") {
+      return undefined;
+    }
+    const timer = setTimeout(() => syncWithFile(syncHandle), SYNC_DELAY_MS);
+    return () => clearTimeout(timer);
+    // syncWithFile reads the latest quests through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quests, syncHandle, syncStatus.kind]);
+
+  // Pick up changes from other devices when returning to the app.
+  useEffect(() => {
+    function handleVisible() {
+      if (document.visibilityState === "visible" && syncHandleRef.current) {
+        syncWithFile(syncHandleRef.current);
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisible);
+    window.addEventListener("focus", handleVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisible);
+      window.removeEventListener("focus", handleVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function updateQuest(id, update) {
     setQuests((current) => current.map((quest) => (quest.id === id ? update(quest) : quest)));
@@ -269,6 +492,90 @@ export default function App() {
           Markdown file.
         </span>
       </div>
+      {FILE_SYNC_SUPPORTED && (
+        <div className="file-sync">
+          {syncHandle ? (
+            <>
+              <div className="file-sync-row">
+                <span className="file-sync-name">
+                  <FontAwesomeIcon icon={faCloud} />
+                  Syncing with <strong>{syncHandle.name}</strong>
+                </span>
+                <button
+                  className="secondary-button load-button"
+                  type="button"
+                  onClick={disconnectFile}
+                >
+                  <FontAwesomeIcon icon={faLinkSlash} />
+                  Stop syncing
+                </button>
+              </div>
+              {syncStatus.text && (
+                <p className={`file-sync-status is-${syncStatus.kind}`} role="status">
+                  {syncStatus.text}
+                </p>
+              )}
+              {syncStatus.kind === "needs-permission" && (
+                <button
+                  className="secondary-button load-button"
+                  type="button"
+                  onClick={() => syncWithFile(syncHandle, { requestPermission: true })}
+                >
+                  <FontAwesomeIcon icon={faRotate} />
+                  Reconnect
+                </button>
+              )}
+              {syncStatus.kind === "conflict" && (
+                <div className="file-sync-row">
+                  <button
+                    className="secondary-button load-button"
+                    type="button"
+                    disabled={anyBusy}
+                    onClick={keepBrowserVersion}
+                  >
+                    Keep this browser's version
+                  </button>
+                  <button
+                    className="secondary-button load-button"
+                    type="button"
+                    disabled={anyBusy}
+                    onClick={takeFileVersion}
+                  >
+                    Use the file's version
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="file-sync-row">
+              <button
+                className="secondary-button load-button"
+                type="button"
+                disabled={anyBusy}
+                onClick={() => connectFile(pickExistingFile)}
+              >
+                <FontAwesomeIcon icon={faFolderOpen} />
+                Open quest file…
+              </button>
+              {NEW_FILE_SUPPORTED && (
+                <button
+                  className="secondary-button load-button"
+                  type="button"
+                  disabled={!allMapsValid}
+                  onClick={() => connectFile(pickNewFile)}
+                >
+                  <FontAwesomeIcon icon={faFileCirclePlus} />
+                  Save to new file…
+                </button>
+              )}
+              <span>
+                Keep your quests in a file, for example in a Google Drive folder, that saves
+                automatically and picks up changes from your other devices.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
       {fileMessage && (
         <p className="save-message file-message" role="status">
           {fileMessage}
