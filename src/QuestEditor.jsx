@@ -744,10 +744,12 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                     <p>{activeStop.blocker}</p>
                   </div>
                 )}
-                <div className="summary-blocker summary-notes">
-                  <span>Notes</span>
-                  <p>{activeStop.notes?.trim() || "No notes"}</p>
-                </div>
+                {activeStop.notes?.trim() && (
+                  <div className="summary-blocker summary-notes">
+                    <span>Notes</span>
+                    <p>{activeStop.notes.trim()}</p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
