@@ -191,10 +191,19 @@ h1 {
   text-transform: uppercase;
 }
 
+.summary-main {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 18px;
+}
+
+.summary-details {
+  min-width: 0;
+}
+
 .summary-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 8px;
   margin-top: 5px;
 }
 
@@ -214,7 +223,9 @@ h1 {
 }
 
 .summary-blocker {
-  margin-top: 8px;
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 1px solid #dce1d4;
 }
 
 .summary-blocker p {
@@ -704,6 +715,16 @@ h1 {
   .active-stop-summary {
     padding: 11px 0 0;
     border-top: 1px solid #dce1d4;
+    border-left: 0;
+  }
+
+  .summary-main {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .summary-blocker {
+    padding-left: 0;
     border-left: 0;
   }
 

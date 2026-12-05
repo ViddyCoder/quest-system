@@ -360,28 +360,34 @@ export default function App() {
           </div>
           {activeStop ? (
             <div className="active-stop-summary" aria-live="polite">
-              <span className="summary-position">
-                STOP {String(activeStopIndex + 1).padStart(2, "0")} / {cards.length}
-              </span>
-              <div className="summary-fields">
-                <div>
-                  <span>Item</span>
-                  <strong>{activeStop.item || "Unnamed item"}</strong>
+              <div className="summary-main">
+                <div className="summary-details">
+                  <span className="summary-position">
+                    STOP {String(activeStopIndex + 1).padStart(2, "0")} / {cards.length}
+                  </span>
+                  <div className="summary-fields">
+                    <div>
+                      <span>Item</span>
+                      <strong>{activeStop.item || "Unnamed item"}</strong>
+                    </div>
+                    <div>
+                      <span>Setting</span>
+                      <strong>
+                        {activeStop.setting ||
+                          (activeStop.settingLoading
+                            ? "Finding setting…"
+                            : "Choose a setting")}
+                      </strong>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <span>Setting</span>
-                  <strong>
-                    {activeStop.setting ||
-                      (activeStop.settingLoading ? "Finding setting…" : "Choose a setting")}
-                  </strong>
-                </div>
+                {activeStop.blocker && (
+                  <div className="summary-blocker">
+                    <span>Blocker</span>
+                    <p>{activeStop.blocker}</p>
+                  </div>
+                )}
               </div>
-              {activeStop.blocker && (
-                <div className="summary-blocker">
-                  <span>Blocker</span>
-                  <p>{activeStop.blocker}</p>
-                </div>
-              )}
               <div className="summary-notes">
                 <button
                   className="summary-notes-toggle"
