@@ -13,7 +13,7 @@ import {
   faRotate,
   faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
-import defaultQuestMarkdown from "../saved-quest.md?raw";
+import defaultQuestMarkdown from "../sample-quest.md?raw";
 import {
   isValidMap,
   parseQuestsMarkdown,
@@ -91,11 +91,11 @@ function loadInitialQuests() {
   } catch (error) {
     return {
       quests: [toQuest({ name: "Quest 1", settings: [], cards: [] })],
-      error: `Could not load the default map from saved-quest.md: ${error.message}`,
+      error: `Could not load the default map from sample-quest.md: ${error.message}`,
     };
   }
 }
-
+  
 function isNameTaken(quests, name, exceptId) {
   return quests.some(
     (quest) => quest.id !== exceptId && quest.name.toLowerCase() === name.toLowerCase(),
@@ -108,6 +108,26 @@ function questsHash(quests) {
 
 function timeNow() {
   return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+// A random id for a stop's item, unused by any stop in any quest: "i-" and 10 base-36 characters.
+function newItemId(quests, reserved) {
+  const taken = new Set(reserved);
+  for (const quest of quests) {
+    for (const card of quest.cards) {
+      if (card.itemId) {
+        taken.add(card.itemId);
+      }
+    }
+  }
+
+  for (;;) {
+    const bytes = crypto.getRandomValues(new Uint8Array(10));
+    const id = `i-${Array.from(bytes, (byte) => (byte % 36).toString(36)).join("")}`;
+    if (!taken.has(id)) {
+      return id;
+    }
+  }
 }
 
 function isQuestBusy(quest) {
@@ -354,6 +374,34 @@ export default function App() {
 
   function updateQuest(id, update) {
     setQuests((current) => current.map((quest) => (quest.id === id ? update(quest) : quest)));
+  }
+
+  // Returns the id of a stop's item, first giving it one if it has none, so stops in other
+  // quests can link to it. Ids given since the last render are remembered so a second link
+  // made before then reuses the same id.
+  const givenItemIdsRef = useRef(new Map()); // card id -> item id
+  function linkForeignItem(questId, cardId) {
+    const card = questsRef.current
+      .find((quest) => quest.id === questId)
+      ?.cards.find((current) => current.id === cardId);
+    if (!card) {
+      return "";
+    }
+
+    const existing = card.itemId || givenItemIdsRef.current.get(cardId);
+    if (existing) {
+      return existing;
+    }
+
+    const itemId = newItemId(questsRef.current, givenItemIdsRef.current.values());
+    givenItemIdsRef.current.set(cardId, itemId);
+    updateQuest(questId, (quest) => ({
+      ...quest,
+      cards: quest.cards.map((current) =>
+        current.id === cardId && !current.itemId ? { ...current, itemId } : current,
+      ),
+    }));
+    return itemId;
   }
 
   function handleAddQuest() {
@@ -696,6 +744,8 @@ export default function App() {
         <QuestEditor
           key={activeQuest.id}
           quest={activeQuest}
+          allQuests={quests}
+          linkForeignItem={linkForeignItem}
           updateQuest={updateQuest}
           fileControls={fileControls}
         />
