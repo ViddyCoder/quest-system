@@ -405,20 +405,8 @@ export default function QuestEditor({
         throw new Error("The model did not select a setting from the map.");
       }
 
-      // Compare with the card as it is now: its setting or blocker may have been edited meanwhile.
-      setCards((current) =>
-        current.map((currentCard) =>
-          currentCard.id === card.id
-            ? {
-                ...currentCard,
-                setting,
-                settingLoading: false,
-                blocker: currentCard.setting === setting ? currentCard.blocker : "",
-                blockerError: "",
-              }
-            : currentCard,
-        ),
-      );
+      // The blocker is kept as written, like when the setting is changed by hand.
+      updateCard(card.id, { setting, settingLoading: false });
     } catch (error) {
       updateCard(card.id, {
         settingLoading: false,
@@ -1385,13 +1373,8 @@ export default function QuestEditor({
                         id={`setting-${card.id}`}
                         value={card.setting}
                         onChange={(event) =>
-                          {
-                            updateCard(card.id, {
-                              setting: event.target.value,
-                              blocker: "",
-                              blockerError: "",
-                            });
-                          }
+                          // Changing the setting keeps the blocker; regenerate or edit it if needed.
+                          updateCard(card.id, { setting: event.target.value })
                         }
                         disabled={card.settingLoading || card.blockerLoading}
                       >
