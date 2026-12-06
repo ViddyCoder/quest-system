@@ -1,4 +1,4 @@
-# Saved Quest
+# Sample Quest
 
 Saved: 2026-12-05T06:41:42.753Z
 

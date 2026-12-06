@@ -7,7 +7,15 @@
 //   Setting: <what the map depicts>   (optional)
 //   - <nine settings>
 //   ## Route
-//   | Stop | Item | Setting | Blocker | Notes |
+//   | Stop | Item | Setting | Blocker | Notes | Foreign | Id |
+//
+// Id: a globally unique id given to a stop's item once a stop in another quest links to it;
+// empty otherwise. Foreign: the ids of items from other quests that this stop combines with its
+// own item, in order, with "*" marking where its own item goes (e.g. "*, i-3k9x0q2m7a").
+// Files without the Foreign and Id columns still load: columns are found by their header.
+
+/** Marks the stop's own item in a card's ordered `parts` list; other entries are item ids. */
+export const OWN_ITEM = "*";
 
 function escapeMarkdownCell(value) {
   return String(value)
@@ -86,16 +94,51 @@ function parseMap(lines) {
   return { settings, mapSetting };
 }
 
+const ROUTE_COLUMNS = ["stop", "item", "setting", "blocker", "notes", "foreign", "id"];
+
+// Column positions, from the table's header row; files without one use the original order.
+function routeColumns(rows) {
+  const header = rows.find((cells) => cells[0]?.toLowerCase() === "stop");
+  const columns = {};
+  ROUTE_COLUMNS.forEach((name, index) => {
+    const position = header
+      ? header.findIndex((cell) => cell.toLowerCase() === name)
+      : index;
+    columns[name] = position;
+  });
+  return columns;
+}
+
+/** Reads a Foreign cell into an ordered parts list that always holds OWN_ITEM once. */
+export function parseParts(value) {
+  const parts = [];
+  for (const part of String(value || "").split(",")) {
+    const trimmed = part.trim();
+    if (trimmed && !parts.includes(trimmed)) {
+      parts.push(trimmed);
+    }
+  }
+  if (!parts.includes(OWN_ITEM)) {
+    parts.unshift(OWN_ITEM);
+  }
+  return parts;
+}
+
 function parseRoute(lines, settings) {
-  const stops = lines
-    .map(parseMarkdownRow)
-    .filter((cells) => cells.length >= 2 && /^\d+$/.test(cells[0]) && cells[1].length > 0)
+  const rows = lines.map(parseMarkdownRow).filter((cells) => cells.length >= 2);
+  const columns = routeColumns(rows);
+  const cell = (cells, name) => (columns[name] >= 0 ? cells[columns[name]] || "" : "");
+
+  const stops = rows
+    .filter((cells) => /^\d+$/.test(cell(cells, "stop")) && cell(cells, "item").length > 0)
     .map((cells) => ({
-      order: Number(cells[0]),
-      item: unescapeMarkdownCell(cells[1]),
-      setting: unescapeMarkdownCell(cells[2] || ""),
-      blocker: unescapeMarkdownCell(cells[3] || ""),
-      notes: unescapeMarkdownCell(cells[4] || ""),
+      order: Number(cell(cells, "stop")),
+      item: unescapeMarkdownCell(cell(cells, "item")),
+      setting: unescapeMarkdownCell(cell(cells, "setting")),
+      blocker: unescapeMarkdownCell(cell(cells, "blocker")),
+      notes: unescapeMarkdownCell(cell(cells, "notes")),
+      parts: parseParts(cell(cells, "foreign")),
+      itemId: cell(cells, "id").trim(),
     }))
     .sort((first, second) => first.order - second.order);
 
@@ -106,11 +149,13 @@ function parseRoute(lines, settings) {
     );
   }
 
-  return stops.map(({ item, setting, blocker, notes }) => ({
+  return stops.map(({ item, setting, blocker, notes, parts, itemId }) => ({
     item,
     setting,
     blocker,
     notes,
+    parts,
+    itemId,
   }));
 }
 
@@ -152,11 +197,24 @@ export function parseQuestsMarkdown(markdown) {
   });
 }
 
+// The Foreign cell: empty unless the stop links items from other quests.
+function serializeParts(parts) {
+  return parts && parts.some((part) => part !== OWN_ITEM) ? parts.join(", ") : "";
+}
+
 function serializeQuest({ name, mapSetting, settings, cards }) {
-  const rows = cards.map(
-    (card, index) =>
-      `| ${index + 1} | ${escapeMarkdownCell(card.item)} | ${escapeMarkdownCell(card.setting || "")} | ${escapeMarkdownCell(card.blocker || "")} | ${escapeMarkdownCell(card.notes || "")} |`,
-  );
+  const rows = cards.map((card, index) => {
+    const cells = [
+      index + 1,
+      card.item,
+      card.setting || "",
+      card.blocker || "",
+      card.notes || "",
+      serializeParts(card.parts),
+      card.itemId || "",
+    ].map(escapeMarkdownCell);
+    return `| ${cells.join(" | ")} |`;
+  });
 
   return [
     `# ${name}`,
@@ -167,8 +225,8 @@ function serializeQuest({ name, mapSetting, settings, cards }) {
     "",
     "## Route",
     "",
-    "| Stop | Item | Setting | Blocker | Notes |",
-    "| ---: | --- | --- | --- | --- |",
+    "| Stop | Item | Setting | Blocker | Notes | Foreign | Id |",
+    "| ---: | --- | --- | --- | --- | --- | --- |",
     ...rows,
     "",
   ].join("\n");

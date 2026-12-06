@@ -1209,3 +1209,119 @@ h1 {
     flex-basis: 100%;
   }
 }
+
+/* Foreign items: items from other quests combined with the stop's own item */
+.foreign-items {
+  margin-bottom: 15px;
+}
+
+.foreign-items .notes-label {
+  margin-top: 0;
+}
+
+.compound-parts {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.compound-part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid #d5dacd;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.compound-part.is-own {
+  background: #f4f6f0;
+}
+
+.compound-part.is-missing .compound-part-name {
+  color: #9a3e34;
+}
+
+.compound-part-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  color: #34402c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.compound-part-source {
+  color: #828a7b;
+  font-family: system-ui, sans-serif;
+  font-size: 0.72rem;
+}
+
+.compound-part-buttons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.compound-part-buttons .map-cell-icon-button:disabled {
+  opacity: 0.35;
+}
+
+.compound-preview {
+  margin: 0 0 8px;
+  color: #66705e;
+  font-size: 0.78rem;
+}
+
+.compound-preview strong {
+  color: #34402c;
+}
+
+.foreign-input {
+  display: block;
+  width: min(100%, 480px);
+  padding: 7px 10px;
+  border: 1px solid #d5dacd;
+  border-radius: 8px;
+  color: #414a3b;
+  background: #fff;
+  font-size: 0.84rem;
+}
+
+.foreign-input:focus {
+  outline: 0;
+  border-color: #758d61;
+}
+
+.foreign-suggestions {
+  width: min(100%, 480px);
+  margin: 4px 0 0;
+  padding: 4px;
+  border: 1px solid #d5dacd;
+  border-radius: 8px;
+  background: #f8f9f5;
+  list-style: none;
+}
+
+.foreign-suggestion {
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.foreign-suggestion.is-highlighted {
+  background: #e8efe0;
+}
+
+.foreign-suggestions-empty {
+  padding: 6px 8px;
+  color: #828a7b;
+  font-size: 0.8rem;
+}

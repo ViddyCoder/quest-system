@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faArrowDown,
+  faArrowUp,
   faBackwardFast,
   faCheck,
   faChevronLeft,
@@ -13,9 +15,10 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { LLM_ENABLED } from "./features";
-import { isValidMap } from "./questMarkdown";
+import { OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
 
 const SNIPPET_RADIUS = 40;
+const MAX_FOREIGN_SUGGESTIONS = 8;
 // The route list is windowed: only cards near the visible part of its scroll area are rendered.
 const ESTIMATED_CARD_HEIGHT = 460;
 const CARD_GAP = 12;
@@ -68,7 +71,7 @@ function notesSnippet(notes, query) {
   return `${start > 0 ? "…" : ""}${notes.slice(start, end).replace(/\s+/g, " ")}${end < notes.length ? "…" : ""}`;
 }
 
-const EMPTY_STOP = { item: "", setting: "", blocker: "", notes: "" };
+const EMPTY_STOP = { item: "", setting: "", blocker: "", notes: "", parts: [OWN_ITEM], itemId: "" };
 let nextCardId = 0;
 
 // Converts parsed stops into editable cards; a route with no stops starts with one empty card.
@@ -86,8 +89,43 @@ export function toCards(stops) {
       blockerLoading: false,
       blockerError: "",
       notes: stop.notes || "",
+      // The stop's own item (OWN_ITEM) and linked foreign item ids, in compound order.
+      parts: stop.parts ? [...stop.parts] : parseParts(""),
+      // Persisted id of this stop's item, set once another quest links to it.
+      itemId: stop.itemId || "",
     };
   });
+}
+
+// itemId -> { item, questId, questName, cardId } for every stop item that has an id.
+function indexItemsById(quests) {
+  const byId = new Map();
+  for (const quest of quests) {
+    for (const card of quest.cards) {
+      if (card.itemId && !byId.has(card.itemId)) {
+        byId.set(card.itemId, {
+          item: card.item,
+          questId: quest.id,
+          questName: quest.name,
+          cardId: card.id,
+        });
+      }
+    }
+  }
+  return byId;
+}
+
+/** The stop's own item and its foreign items, in order, joined by spaces. */
+function compoundItem(card, itemsById) {
+  return card.parts
+    .map((part) => (part === OWN_ITEM ? card.item : itemsById.get(part)?.item || ""))
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
+function hasForeignItems(card) {
+  return card.parts.some((part) => part !== OWN_ITEM);
 }
 
 async function postJson(url, payload) {
@@ -107,8 +145,18 @@ async function postJson(url, payload) {
 
 // Edits one quest: its map and route. State lives in the parent's quest list, keyed by quest id,
 // so LLM requests that finish after switching tabs still update the right quest.
-export default function QuestEditor({ quest, updateQuest, fileControls }) {
+// allQuests supplies foreign items; linkForeignItem(questId, cardId) returns that stop's item id,
+// giving it one if needed.
+export default function QuestEditor({
+  quest,
+  allQuests,
+  linkForeignItem,
+  updateQuest,
+  fileControls,
+}) {
   const { id: questId, settings, cards } = quest;
+  // The foreign item search being typed: one card at a time.
+  const [foreignSearch, setForeignSearch] = useState({ cardId: "", text: "", highlight: 0 });
   const [insertAfterId, setInsertAfterId] = useState("");
   const [newItemInput, setNewItemInput] = useState("");
   const [activeStopIndex, setActiveStopIndex] = useState(() => loadActiveStop(quest));
@@ -217,7 +265,22 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   }
 
   function handleDeleteStop(index) {
-    if (!window.confirm("Delete this stop?")) {
+    const { itemId } = cards[index];
+    const linkedFrom = itemId
+      ? allQuests.reduce(
+          (count, otherQuest) =>
+            count +
+            (otherQuest.id === questId
+              ? 0
+              : otherQuest.cards.filter((card) => card.parts.includes(itemId)).length),
+          0,
+        )
+      : 0;
+    const message =
+      linkedFrom > 0
+        ? `Delete this stop? ${linkedFrom} ${linkedFrom === 1 ? "stop in another quest uses" : "stops in other quests use"} its item as a foreign item.`
+        : "Delete this stop?";
+    if (!window.confirm(message)) {
       return;
     }
 
@@ -364,13 +427,94 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
     }
   }
 
+  // Foreign items from other quests that match the typed text, best matches first.
+  function foreignSuggestions(card, text) {
+    const query = text.trim().toLowerCase();
+    if (!query) {
+      return [];
+    }
+
+    const matches = [];
+    for (const otherQuest of allQuests) {
+      if (otherQuest.id === questId) {
+        continue;
+      }
+      for (const otherCard of otherQuest.cards) {
+        const name = otherCard.item.trim();
+        const position = name.toLowerCase().indexOf(query);
+        if (position < 0 || (otherCard.itemId && card.parts.includes(otherCard.itemId))) {
+          continue;
+        }
+        matches.push({
+          questId: otherQuest.id,
+          questName: otherQuest.name,
+          cardId: otherCard.id,
+          item: name,
+          position,
+        });
+      }
+    }
+
+    return matches
+      .sort(
+        (first, second) =>
+          (first.position === 0 ? 0 : 1) - (second.position === 0 ? 0 : 1) ||
+          first.item.localeCompare(second.item),
+      )
+      .slice(0, MAX_FOREIGN_SUGGESTIONS);
+  }
+
+  function closeForeignSearch() {
+    setForeignSearch({ cardId: "", text: "", highlight: 0 });
+  }
+
+  function handleAddForeignItem(card, suggestion) {
+    const itemId = linkForeignItem(suggestion.questId, suggestion.cardId);
+    if (itemId) {
+      setCards((current) =>
+        current.map((currentCard) =>
+          currentCard.id === card.id && !currentCard.parts.includes(itemId)
+            ? { ...currentCard, parts: [...currentCard.parts, itemId] }
+            : currentCard,
+        ),
+      );
+    }
+    closeForeignSearch();
+  }
+
+  function handleRemoveForeignItem(cardId, itemId) {
+    setCards((current) =>
+      current.map((card) =>
+        card.id === cardId
+          ? { ...card, parts: card.parts.filter((part) => part !== itemId) }
+          : card,
+      ),
+    );
+  }
+
+  // Moves one part of a compound item up (-1) or down (+1).
+  function handleMovePart(cardId, index, direction) {
+    setCards((current) =>
+      current.map((card) => {
+        const target = index + direction;
+        if (card.id !== cardId || target < 0 || target >= card.parts.length) {
+          return card;
+        }
+        const parts = [...card.parts];
+        [parts[index], parts[target]] = [parts[target], parts[index]];
+        return { ...card, parts };
+      }),
+    );
+  }
+
   async function handleGenerateBlocker(card, nextCard) {
     updateCard(card.id, { blockerLoading: true, blockerError: "", blocker: "" });
 
     try {
+      // Stops with foreign items are sent as compound items.
       const { blocker } = await postJson("/api/blocker", {
-        item: card.item,
-        nextItem: nextCard.item,
+        item: compoundItem(card, itemsById),
+        nextItem: compoundItem(nextCard, itemsById),
         setting: card.setting,
       });
 
@@ -410,6 +554,7 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
   }
 
   const activeStop = cards[activeStopIndex] || null;
+  const itemsById = indexItemsById(allQuests);
   function cardHeight(card) {
     return cardHeightsRef.current.get(card.id) ?? ESTIMATED_CARD_HEIGHT;
   }
@@ -549,7 +694,18 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => () => resizeObserverRef.current?.disconnect(), []);
+  // Measure the cards that mounted before this effect ran. In development, StrictMode runs this
+  // effect, its cleanup, then the effect again; re-observing here keeps those first cards measured
+  // instead of leaving them at the estimated height (which made taller cards overlap).
+  useEffect(() => {
+    const observer = getResizeObserver();
+    observedCardsRef.current.forEach((element) => observer?.observe(element));
+    return () => {
+      observer?.disconnect();
+      resizeObserverRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Remember the navigator's stop so a reload (or returning to this tab) reopens it.
   useEffect(() => {
@@ -867,6 +1023,12 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                     <span>Item</span>
                     <strong>{activeStop.item || "Unnamed item"}</strong>
                   </div>
+                  {hasForeignItems(activeStop) && (
+                    <div>
+                      <span>Compound item</span>
+                      <strong>{compoundItem(activeStop, itemsById) || "—"}</strong>
+                    </div>
+                  )}
                   <div>
                     <span>Setting</span>
                     <strong>
@@ -1016,6 +1178,11 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
             {renderedCards.map((index) => {
               const card = cards[index];
               const nextCard = cards[(index + 1) % cards.length];
+              const itemName = compoundItem(card, itemsById);
+              const nextItemName = compoundItem(nextCard, itemsById);
+              const searching = foreignSearch.cardId === card.id;
+              const suggestions = searching ? foreignSuggestions(card, foreignSearch.text) : [];
+              const highlighted = Math.min(foreignSearch.highlight, suggestions.length - 1);
 
               return (
                 <div
@@ -1050,6 +1217,165 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                       onChange={(event) => handleItemChange(card.id, event.target.value)}
                       required
                     />
+
+                    <div className="foreign-items">
+                      <label className="notes-label" htmlFor={`foreign-${card.id}`}>
+                        Foreign items <span>Optional · items from other quests</span>
+                      </label>
+                      {hasForeignItems(card) && (
+                        <>
+                          <ol className="compound-parts" aria-label="Compound item order">
+                            {card.parts.map((part, partIndex) => {
+                              const own = part === OWN_ITEM;
+                              const foreign = own ? null : itemsById.get(part);
+                              const name = own
+                                ? card.item.trim() || "This stop's item"
+                                : foreign?.item.trim() || "Missing item";
+
+                              return (
+                                <li
+                                  key={part}
+                                  className={`compound-part${own ? " is-own" : ""}${!own && !foreign ? " is-missing" : ""}`}
+                                >
+                                  <span className="compound-part-name">
+                                    {name}
+                                    <span className="compound-part-source">
+                                      {own
+                                        ? "this stop"
+                                        : foreign
+                                          ? foreign.questName
+                                          : "removed from its quest"}
+                                    </span>
+                                  </span>
+                                  <span className="compound-part-buttons">
+                                    <button
+                                      className="map-cell-icon-button"
+                                      type="button"
+                                      aria-label={`Move ${name} up`}
+                                      title="Move up"
+                                      disabled={partIndex === 0}
+                                      onClick={() => handleMovePart(card.id, partIndex, -1)}
+                                    >
+                                      <FontAwesomeIcon icon={faArrowUp} />
+                                    </button>
+                                    <button
+                                      className="map-cell-icon-button"
+                                      type="button"
+                                      aria-label={`Move ${name} down`}
+                                      title="Move down"
+                                      disabled={partIndex === card.parts.length - 1}
+                                      onClick={() => handleMovePart(card.id, partIndex, 1)}
+                                    >
+                                      <FontAwesomeIcon icon={faArrowDown} />
+                                    </button>
+                                    {!own && (
+                                      <button
+                                        className="map-cell-icon-button"
+                                        type="button"
+                                        aria-label={`Remove ${name}`}
+                                        title="Remove foreign item"
+                                        onClick={() => handleRemoveForeignItem(card.id, part)}
+                                      >
+                                        <FontAwesomeIcon icon={faXmark} />
+                                      </button>
+                                    )}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                          <p className="compound-preview">
+                            Compound item: <strong>{itemName || "—"}</strong>
+                          </p>
+                        </>
+                      )}
+                      <input
+                        autoComplete="off"
+                        className="foreign-input"
+                        id={`foreign-${card.id}`}
+                        role="combobox"
+                        aria-expanded={suggestions.length > 0}
+                        aria-controls={`foreign-suggestions-${card.id}`}
+                        aria-activedescendant={
+                          suggestions.length > 0
+                            ? `foreign-suggestion-${card.id}-${highlighted}`
+                            : undefined
+                        }
+                        placeholder="Type to find an item from another quest…"
+                        value={searching ? foreignSearch.text : ""}
+                        onChange={(event) =>
+                          setForeignSearch({
+                            cardId: card.id,
+                            text: event.target.value,
+                            highlight: 0,
+                          })
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                            if (suggestions.length > 0) {
+                              event.preventDefault();
+                              const step = event.key === "ArrowDown" ? 1 : -1;
+                              setForeignSearch((current) => ({
+                                ...current,
+                                highlight:
+                                  (highlighted + step + suggestions.length) % suggestions.length,
+                              }));
+                            }
+                          } else if (event.key === "Enter") {
+                            event.preventDefault();
+                            if (suggestions[highlighted]) {
+                              handleAddForeignItem(card, suggestions[highlighted]);
+                            }
+                          } else if (event.key === "Escape") {
+                            closeForeignSearch();
+                          }
+                        }}
+                        onBlur={() => {
+                          if (searching) {
+                            closeForeignSearch();
+                          }
+                        }}
+                      />
+                      {searching && foreignSearch.text.trim() && (
+                        <ul
+                          className="foreign-suggestions"
+                          id={`foreign-suggestions-${card.id}`}
+                          role="listbox"
+                          aria-label="Items from other quests"
+                        >
+                          {suggestions.length === 0 ? (
+                            <li className="foreign-suggestions-empty">
+                              No items in other quests match.
+                            </li>
+                          ) : (
+                            suggestions.map((suggestion, suggestionIndex) => (
+                              <li
+                                key={suggestion.cardId}
+                                id={`foreign-suggestion-${card.id}-${suggestionIndex}`}
+                                role="option"
+                                aria-selected={suggestionIndex === highlighted}
+                                className={`foreign-suggestion${suggestionIndex === highlighted ? " is-highlighted" : ""}`}
+                                // Keep focus in the input so its blur doesn't close the list first.
+                                onMouseDown={(event) => event.preventDefault()}
+                                onMouseEnter={() =>
+                                  setForeignSearch((current) => ({
+                                    ...current,
+                                    highlight: suggestionIndex,
+                                  }))
+                                }
+                                onClick={() => handleAddForeignItem(card, suggestion)}
+                              >
+                                <span className="search-result-item">{suggestion.item}</span>
+                                <span className="search-result-setting">
+                                  {" "}
+                                  · {suggestion.questName}
+                                </span>
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      )}
+                    </div>
 
                     <label className="setting-label" htmlFor={`setting-${card.id}`}>
                       Setting
@@ -1119,8 +1445,8 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                           type="button"
                           disabled={
                             !card.setting ||
-                            !card.item.trim() ||
-                            !nextCard.item.trim() ||
+                            !itemName ||
+                            !nextItemName ||
                             card.blockerLoading ||
                             layoutLoading ||
                             Boolean(insertAfterId)
@@ -1150,12 +1476,12 @@ export default function QuestEditor({ quest, updateQuest, fileControls }) {
                           onChange={(event) => {
                             updateCard(card.id, { blocker: event.target.value });
                           }}
-                          placeholder={`What stands in the way of the ${card.item.trim() || "item"}, and how does the ${nextCard.item.trim() || "next item"} clear it?`}
+                          placeholder={`What stands in the way of the ${itemName || "item"}, and how does the ${nextItemName || "next item"} clear it?`}
                           disabled={card.blockerLoading}
                           rows={3}
                         />
                         <small>
-                          Cleared by next item: <strong>{nextCard.item || "—"}</strong>
+                          Cleared by next item: <strong>{nextItemName || "—"}</strong>
                         </small>
                       </div>
                       {card.blockerError && (
