@@ -6,6 +6,7 @@ import {
   faArrowUp,
   faBackwardFast,
   faCheck,
+  faCopy,
   faChevronLeft,
   faChevronRight,
   faMagnifyingGlass,
@@ -129,6 +130,15 @@ function compoundItem(card, itemsById) {
     .join(" ");
 }
 
+// Moves stops from an old map onto a new one by grid position: a stop in the old map's
+// third cell goes to the new map's third cell. Stops without a setting are left alone.
+function moveStopsToMap(cards, previousSettings, nextSettings) {
+  return cards.map((card) => {
+    const position = previousSettings.indexOf(card.setting);
+    return position >= 0 ? { ...card, setting: nextSettings[position] } : card;
+  });
+}
+
 function hasForeignItems(card) {
   return card.parts.some((part) => part !== OWN_ITEM);
 }
@@ -168,6 +178,8 @@ export default function QuestEditor({
   const [cellNameInput, setCellNameInput] = useState("");
   const [cellEditError, setCellEditError] = useState("");
   const [editingMapSetting, setEditingMapSetting] = useState(false);
+  // The quest picked in the "Copy map" form; empty while the form is closed.
+  const [copySourceId, setCopySourceId] = useState("");
   const [mapSettingInput, setMapSettingInput] = useState("");
   // Track the cell / map setting being edited so a blur fired after Enter or Escape is ignored.
   const editingCellRef = useRef(-1);
@@ -216,6 +228,36 @@ export default function QuestEditor({
     stopEditingMapSetting();
   }
 
+  // Other quests whose map can be copied into this one.
+  const copyableQuests = allQuests.filter(
+    (otherQuest) => otherQuest.id !== questId && isValidMap(otherQuest.settings),
+  );
+
+  // Replaces this quest's map (its nine cells and map setting) with another quest's. Stops keep
+  // their grid position: a stop in the old top-left cell moves to the new top-left cell.
+  function handleCopyMap() {
+    const source = copyableQuests.find((otherQuest) => otherQuest.id === copySourceId);
+    if (
+      !source ||
+      !window.confirm(
+        `Replace this quest's map with the map from "${source.name}"? Stops keep their places on the grid.`,
+      )
+    ) {
+      return;
+    }
+
+    const previousSettings = settings;
+    const copiedSettings = [...source.settings];
+    updateQuest(questId, (current) => ({
+      ...current,
+      mapSetting: source.mapSetting || "",
+      settings: copiedSettings,
+      cards: moveStopsToMap(current.cards, previousSettings, copiedSettings),
+    }));
+    setSelectedCellIndex(-1);
+    setCopySourceId("");
+  }
+
   // Asks the LLM for nine locations that suit the map setting. Stops keep their grid
   // position: a stop in the old top-left cell moves to the new top-left cell.
   async function handleSuggestLayout() {
@@ -235,10 +277,7 @@ export default function QuestEditor({
         ...current,
         layoutLoading: false,
         settings: layout,
-        cards: current.cards.map((card) => {
-          const position = previousSettings.indexOf(card.setting);
-          return position >= 0 ? { ...card, setting: layout[position] } : card;
-        }),
+        cards: moveStopsToMap(current.cards, previousSettings, layout),
       }));
       setSelectedCellIndex(-1);
     } catch (error) {
@@ -780,28 +819,84 @@ export default function QuestEditor({
             </div>
           )}
         </div>
-        {llmAvailable && (
-          <button
-            className="blocker-button suggest-layout-button"
-            type="button"
-            disabled={
-              busy || editingMapSetting || editingCellIndex >= 0 || !quest.mapSetting?.trim()
-            }
-            onClick={handleSuggestLayout}
-          >
-            {layoutLoading ? (
-              <>
-                <span className="spinner" aria-hidden="true" />
-                Suggesting layout…
-              </>
-            ) : (
-              <>
-                <FontAwesomeIcon icon={faWandMagicSparkles} />
-                Suggest Layout
-              </>
-            )}
-          </button>
-        )}
+        <div className="map-builder-actions">
+          {copySourceId ? (
+            <form
+              className="copy-map-form"
+              autoComplete="off"
+              onSubmit={(event) => {
+                event.preventDefault();
+                handleCopyMap();
+              }}
+            >
+              <label className="visually-hidden" htmlFor={`copy-map-${questId}`}>
+                Quest to copy the map from
+              </label>
+              <select
+                id={`copy-map-${questId}`}
+                value={copySourceId}
+                onChange={(event) => setCopySourceId(event.target.value)}
+                autoFocus
+              >
+                {copyableQuests.map((otherQuest) => (
+                  <option key={otherQuest.id} value={otherQuest.id}>
+                    {otherQuest.name}
+                    {otherQuest.mapSetting ? ` · ${otherQuest.mapSetting}` : ""}
+                  </option>
+                ))}
+              </select>
+              <button className="insert-confirm" type="submit" disabled={busy}>
+                Copy
+              </button>
+              <button
+                className="secondary-button insert-cancel"
+                type="button"
+                onClick={() => setCopySourceId("")}
+              >
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <button
+              className="secondary-button suggest-setting-button"
+              type="button"
+              title={
+                copyableQuests.length > 0
+                  ? "Use another quest's map in this quest"
+                  : "Add another quest with a map first"
+              }
+              disabled={
+                busy || editingMapSetting || editingCellIndex >= 0 || copyableQuests.length === 0
+              }
+              onClick={() => setCopySourceId(copyableQuests[0].id)}
+            >
+              <FontAwesomeIcon icon={faCopy} />
+              Copy map
+            </button>
+          )}
+          {llmAvailable && (
+            <button
+              className="blocker-button suggest-layout-button"
+              type="button"
+              disabled={
+                busy || editingMapSetting || editingCellIndex >= 0 || !quest.mapSetting?.trim()
+              }
+              onClick={handleSuggestLayout}
+            >
+              {layoutLoading ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  Suggesting layout…
+                </>
+              ) : (
+                <>
+                  <FontAwesomeIcon icon={faWandMagicSparkles} />
+                  Suggest Layout
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </section>
       {quest.layoutError && (
         <p className="inline-error" role="alert">

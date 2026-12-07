@@ -1388,3 +1388,29 @@ h1 {
   border-color: #758d61;
   background: #e8efe0;
 }
+
+/* Map panel actions: Copy map and Suggest Layout */
+.map-builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.copy-map-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.copy-map-form select {
+  min-width: 0;
+  max-width: 260px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #cbd2c2;
+  border-radius: 8px;
+  color: #34402c;
+  background: #fff;
+}
