@@ -1229,6 +1229,9 @@ export default function QuestEditor({
             Edit
           </button>
         </div>
+      </section>
+
+      <section className="current-stop-panel" aria-label="Current stop">
         {activeStop ? (
           <div className="active-stop-summary" aria-live="polite">
             <div className="summary-main">
