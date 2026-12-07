@@ -28,8 +28,8 @@ const MAX_FOREIGN_SUGGESTIONS = 8;
 // insertAfterId value for the first card's "Insert above" form (card ids look like "card-N").
 const INSERT_AT_START = "start";
 // The route list is windowed: only cards near the visible part of its scroll area are rendered.
-const ESTIMATED_CARD_HEIGHT = 460;
-const CARD_GAP = 12;
+const ESTIMATED_CARD_HEIGHT = 120;
+const CARD_GAP = 8;
 const OVERSCAN = 2; // cards rendered beyond each edge of the visible area
 
 // The navigator's current stop for each quest, keyed by quest name: { [name]: stopIndex }.
@@ -433,7 +433,11 @@ export default function QuestEditor({
   }
 
   // Moves the navigator to a stop and scrolls the route list to it if it is out of view.
+  // An open insert form belongs to the stop the editor leaves, so it closes.
   function goToStop(index) {
+    if (index !== activeStopIndex) {
+      setInsertAfterId("");
+    }
     setActiveStopIndex(index);
     scrollListToStop(index);
   }
@@ -441,6 +445,7 @@ export default function QuestEditor({
   function handleEditActiveStop() {
     if (inlineEditing) {
       setInlineEditing(false);
+      setInsertAfterId(""); // its insert form is hidden with the editor
       return;
     }
     if (!activeStop) {
@@ -740,16 +745,12 @@ export default function QuestEditor({
       renderedIndices.add(index);
     }
   }
-  // Keep a card that holds focus or an open insert form mounted even when scrolled away.
-  for (const id of [focusedCardId, insertAfterId]) {
-    const index = id ? cards.findIndex((card) => card.id === id) : -1;
-    if (index >= 0) {
-      renderedIndices.add(index);
-    }
-  }
-  // The "Insert above" form lives on the first card.
-  if (insertAfterId === INSERT_AT_START && cards.length > 0) {
-    renderedIndices.add(0);
+  // Keep a row that holds focus mounted even when scrolled away.
+  const focusedIndex = focusedCardId
+    ? cards.findIndex((card) => card.id === focusedCardId)
+    : -1;
+  if (focusedIndex >= 0) {
+    renderedIndices.add(focusedIndex);
   }
   const renderedCards = [...renderedIndices].sort((a, b) => a - b);
 
@@ -887,8 +888,45 @@ export default function QuestEditor({
     searchInputRef.current?.focus();
   }
 
-  // One stop's editing card. It is shown in the route list, or under the navigation buttons
-  // while the navigator's Edit is open (the list then shows a placeholder, so ids stay unique).
+  // A stop's details, read-only: shown in the current stop panel and in each route list row.
+  function renderStopSummary(card, position) {
+    return (
+      <div className="summary-main">
+        <div className="summary-details">
+          <span className="summary-position">{position}</span>
+          <div className="summary-fields">
+            {/* A stop with foreign items shows its compound item in place of its own item. */}
+            <div>
+              <span>{hasForeignItems(card) ? "Compound item" : "Item"}</span>
+              <strong>{compoundItem(card, itemsById) || "Unnamed item"}</strong>
+            </div>
+            <div>
+              <span>Setting</span>
+              <strong>
+                {card.setting || (card.settingLoading ? "Finding setting…" : "Choose a setting")}
+              </strong>
+            </div>
+          </div>
+        </div>
+        <div className="summary-aside">
+          {card.blocker && (
+            <div className="summary-blocker">
+              <span>Blocker</span>
+              <p>{card.blocker}</p>
+            </div>
+          )}
+          {card.notes?.trim() && (
+            <div className="summary-blocker summary-notes">
+              <span>Notes</span>
+              <p>{card.notes.trim()}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // One stop's editing card, shown under the navigation buttons while the navigator's Edit is open.
   function renderStopCard(index) {
     const card = cards[index];
     const nextCard = cards[(index + 1) % cards.length];
@@ -1725,43 +1763,10 @@ export default function QuestEditor({
       <section className="current-stop-panel" aria-label="Current stop">
         {activeStop ? (
           <div className="active-stop-summary" aria-live="polite">
-            <div className="summary-main">
-              <div className="summary-details">
-                <span className="summary-position">
-                  STOP {String(activeStopIndex + 1).padStart(2, "0")} / {cards.length}
-                </span>
-                <div className="summary-fields">
-                  {/* A stop with foreign items shows its compound item in place of its own item. */}
-                  <div>
-                    <span>{hasForeignItems(activeStop) ? "Compound item" : "Item"}</span>
-                    <strong>{activeItemName || "Unnamed item"}</strong>
-                  </div>
-                  <div>
-                    <span>Setting</span>
-                    <strong>
-                      {activeStop.setting ||
-                        (activeStop.settingLoading
-                          ? "Finding setting…"
-                          : "Choose a setting")}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-              <div className="summary-aside">
-                {activeStop.blocker && (
-                  <div className="summary-blocker">
-                    <span>Blocker</span>
-                    <p>{activeStop.blocker}</p>
-                  </div>
-                )}
-                {activeStop.notes?.trim() && (
-                  <div className="summary-blocker summary-notes">
-                    <span>Notes</span>
-                    <p>{activeStop.notes.trim()}</p>
-                  </div>
-                )}
-              </div>
-            </div>
+            {renderStopSummary(
+              activeStop,
+              `STOP ${String(activeStopIndex + 1).padStart(2, "0")} / ${cards.length}`,
+            )}
           </div>
         ) : (
           <p className="navigation-empty">
@@ -1892,22 +1897,17 @@ export default function QuestEditor({
                   ref={cardRef(card.id)}
                   style={{ top: cardOffsets[index] }}
                 >
-                  {card.id === inlineEditId ? (
-                    <div className="stop-card-placeholder">
-                      <span>
-                        Stop {String(index + 1).padStart(2, "0")} is open in the editor above.
-                      </span>
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        onClick={() => setInlineEditing(false)}
-                      >
-                        Edit here
-                      </button>
-                    </div>
-                  ) : (
-                    renderStopCard(index)
-                  )}
+                  {/* Read-only; clicking a row makes it the navigator's stop (and the editor's). */}
+                  <div className={`route-stop${index === activeStopIndex ? " is-active" : ""}`}>
+                    <button
+                      className="route-stop-select"
+                      type="button"
+                      aria-label={`Go to stop ${index + 1}: ${compoundItem(card, itemsById) || "Unnamed item"}`}
+                      aria-current={index === activeStopIndex ? "true" : undefined}
+                      onClick={() => goToStop(index)}
+                    />
+                    {renderStopSummary(card, `STOP ${String(index + 1).padStart(2, "0")}`)}
+                  </div>
                 </div>
               );
             })}
