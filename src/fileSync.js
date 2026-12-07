@@ -121,23 +121,30 @@ export async function writeFile(handle, text) {
 
 // Hash of the quests' content at the last successful sync. Comparing it with hashes of the
 // browser's and the file's current content shows which side changed since then.
+// Kept per tab (sessionStorage), so a second open tab with an older copy sees the file changed
+// instead of saving over the other tab's edits. A new tab starts from the browser-wide value.
 export function getSyncedHash() {
   try {
-    return window.localStorage.getItem(SYNCED_HASH_KEY);
+    return (
+      window.sessionStorage.getItem(SYNCED_HASH_KEY) ??
+      window.localStorage.getItem(SYNCED_HASH_KEY)
+    );
   } catch {
     return null;
   }
 }
 
 export function setSyncedHash(hash) {
-  try {
-    if (hash) {
-      window.localStorage.setItem(SYNCED_HASH_KEY, hash);
-    } else {
-      window.localStorage.removeItem(SYNCED_HASH_KEY);
+  for (const storage of [window.sessionStorage, window.localStorage]) {
+    try {
+      if (hash) {
+        storage.setItem(SYNCED_HASH_KEY, hash);
+      } else {
+        storage.removeItem(SYNCED_HASH_KEY);
+      }
+    } catch {
+      // Without it every visit asks which copy to keep, which is safe.
     }
-  } catch {
-    // Without it every visit asks which copy to keep, which is safe.
   }
 }
 

@@ -116,8 +116,16 @@ function isNameTaken(quests, name, exceptId) {
   );
 }
 
+// Hash of the quests as the file would hold them. Writing and re-reading Markdown trims each
+// field, so the browser's copy is compared after the same round trip; otherwise a stray space
+// would make an unchanged quest look edited and lead to "which version?" prompts.
 function questsHash(quests) {
-  return hashText(serializeQuestsBody(quests));
+  const body = serializeQuestsBody(quests);
+  try {
+    return hashText(serializeQuestsBody(parseQuestsMarkdown(body)));
+  } catch {
+    return hashText(body);
+  }
 }
 
 function timeNow() {
