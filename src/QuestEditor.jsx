@@ -101,7 +101,7 @@ export function toCards(stops) {
       notes: stop.notes || "",
       // The stop's own item (OWN_ITEM) and linked foreign item ids, in compound order.
       parts: stop.parts ? [...stop.parts] : parseParts(""),
-      // Persisted id of this stop's item, set once another quest links to it.
+      // Persisted id of this stop's item, set once another stop links to it.
       itemId: stop.itemId || "",
     };
   });
@@ -336,20 +336,20 @@ export default function QuestEditor({
   }
 
   function handleDeleteStop(index) {
-    const { itemId } = cards[index];
+    const { id: stopId, itemId } = cards[index];
     const linkedFrom = itemId
       ? allQuests.reduce(
           (count, otherQuest) =>
             count +
-            (otherQuest.id === questId
-              ? 0
-              : otherQuest.cards.filter((card) => card.parts.includes(itemId)).length),
+            otherQuest.cards.filter(
+              (card) => card.id !== stopId && card.parts.includes(itemId),
+            ).length,
           0,
         )
       : 0;
     const message =
       linkedFrom > 0
-        ? `Delete this stop? ${linkedFrom} ${linkedFrom === 1 ? "stop in another quest uses" : "stops in other quests use"} its item as a foreign item.`
+        ? `Delete this stop? ${linkedFrom} other ${linkedFrom === 1 ? "stop uses" : "stops use"} its item as a foreign item.`
         : "Delete this stop?";
     if (!window.confirm(message)) {
       return;
@@ -491,7 +491,16 @@ export default function QuestEditor({
     }
   }
 
-  // Foreign items from other quests that match the typed text, best matches first.
+  // Where a linked item comes from: its stop number in this quest, or the other quest's name.
+  function itemSource(sourceQuestId, sourceQuestName, sourceCardId) {
+    if (sourceQuestId !== questId) {
+      return sourceQuestName;
+    }
+    const index = cards.findIndex((current) => current.id === sourceCardId);
+    return index >= 0 ? `Stop ${index + 1}` : sourceQuestName;
+  }
+
+  // Items from other stops, in this quest or another, that match the typed text, best first.
   function foreignSuggestions(card, text) {
     const query = text.trim().toLowerCase();
     if (!query) {
@@ -500,13 +509,14 @@ export default function QuestEditor({
 
     const matches = [];
     for (const otherQuest of allQuests) {
-      if (otherQuest.id === questId) {
-        continue;
-      }
       for (const otherCard of otherQuest.cards) {
         const name = otherCard.item.trim();
         const notes = otherCard.notes || "";
-        if (!name || (otherCard.itemId && card.parts.includes(otherCard.itemId))) {
+        if (
+          !name ||
+          otherCard.id === card.id ||
+          (otherCard.itemId && card.parts.includes(otherCard.itemId))
+        ) {
           continue;
         }
 
@@ -519,6 +529,7 @@ export default function QuestEditor({
         matches.push({
           questId: otherQuest.id,
           questName: otherQuest.name,
+          source: itemSource(otherQuest.id, otherQuest.name, otherCard.id),
           cardId: otherCard.id,
           item: name,
           notes: notesMatch ? notes : "",
@@ -1508,7 +1519,7 @@ export default function QuestEditor({
                       {hasForeignItems(card) && (
                         <>
                           <p className="notes-label">
-                            Foreign items <span>Items from other quests</span>
+                            Foreign items <span>Items from other stops</span>
                           </p>
                           <ol className="compound-parts" aria-label="Compound item order">
                             {card.parts.map((part, partIndex) => {
@@ -1529,7 +1540,11 @@ export default function QuestEditor({
                                       {own
                                         ? "this stop"
                                         : foreign
-                                          ? foreign.questName
+                                          ? itemSource(
+                                              foreign.questId,
+                                              foreign.questName,
+                                              foreign.cardId,
+                                            )
                                           : "removed from its quest"}
                                     </span>
                                   </span>
@@ -1575,12 +1590,12 @@ export default function QuestEditor({
                           </p>
                         </>
                       )}
-                      {/* "+ Item" opens the search for an item from another quest. */}
+                      {/* "+ Item" opens the search for an item from another stop, in any quest. */}
                       {!searching ? (
                         <button
                           className="secondary-button foreign-add-button"
                           type="button"
-                          title="Add an item from another quest"
+                          title="Add an item from another stop"
                           onClick={() =>
                             setForeignSearch({ cardId: card.id, text: "", highlight: 0 })
                           }
@@ -1593,7 +1608,7 @@ export default function QuestEditor({
                         autoComplete="off"
                         className="foreign-input"
                         id={`foreign-${card.id}`}
-                        aria-label="Search items in other quests"
+                        aria-label="Search items in other stops"
                         autoFocus
                         role="combobox"
                         aria-expanded={suggestions.length > 0}
@@ -1603,7 +1618,7 @@ export default function QuestEditor({
                             ? `foreign-suggestion-${card.id}-${highlighted}`
                             : undefined
                         }
-                        placeholder="Type an item or words from its notes, in another quest…"
+                        placeholder="Type an item or words from its notes, in any stop…"
                         value={foreignSearch.text}
                         onChange={(event) =>
                           setForeignSearch({
@@ -1640,11 +1655,11 @@ export default function QuestEditor({
                           className="foreign-suggestions"
                           id={`foreign-suggestions-${card.id}`}
                           role="listbox"
-                          aria-label="Items from other quests"
+                          aria-label="Items from other stops"
                         >
                           {suggestions.length === 0 ? (
                             <li className="foreign-suggestions-empty">
-                              No items in other quests match.
+                              No items in other stops match.
                             </li>
                           ) : (
                             suggestions.map((suggestion, suggestionIndex) => (
@@ -1669,7 +1684,7 @@ export default function QuestEditor({
                                 </span>
                                 <span className="search-result-setting">
                                   {" "}
-                                  · {suggestion.questName}
+                                  · {suggestion.source}
                                 </span>
                                 {suggestion.notes && (
                                   <span className="search-result-notes foreign-suggestion-notes">
