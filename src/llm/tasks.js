@@ -178,10 +178,10 @@ const TASKS = {
       !item || !nextItem || !setting ? "Current item, next item, and setting are required" : "",
     request: ({ item, nextItem, setting }) => ({
       system:
-        "For the given current item and next item and setting, construct a situation in present tense addressed to the second person, where the next item is needed to get the current item in that setting. " +
-        "The situation must be at most two sentences and under 30 words in total. " +
+        "Write a two-sentence lock-and-key puzzle premise, in the style of an adventure-game objective hint. Sentence 1 names a setting, a goal (itemA), and an obstacle that can be cleared by itemB. Sentence 2 starts with 'You need' and names itemB, says what it does that matters here, and says what it will do to get past the obstacle. Use second person and present tense. " +
+        "Reply under 30 words in total. " +
         "Reply with only that situation as plain text: no title, no preamble, no explanation and no formatting.",
-      user: `Current item: ${item}\nNext item: ${nextItem}\nSetting: ${setting}`,
+      user: `itemA: ${item}\nitemB: ${nextItem}\nSetting: ${setting}`,
       maxTokens: 3000,
     }),
     parse: (reply) => {
