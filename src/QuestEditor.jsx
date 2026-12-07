@@ -23,6 +23,8 @@ import { OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
 
 const SNIPPET_RADIUS = 40;
 const MAX_FOREIGN_SUGGESTIONS = 8;
+// insertAfterId value for the first card's "Insert above" form (card ids look like "card-N").
+const INSERT_AT_START = "start";
 // The route list is windowed: only cards near the visible part of its scroll area are rendered.
 const ESTIMATED_CARD_HEIGHT = 460;
 const CARD_GAP = 12;
@@ -580,6 +582,47 @@ export default function QuestEditor({
     setNewItemInput("");
   }
 
+  // The form for new stops, after the stop at `index` (-1 inserts before the first stop).
+  function renderInsertForm(formId, label, index) {
+    return (
+      <form
+        autoComplete="off"
+        className="insert-form"
+        onSubmit={(event) => handleInsertItem(event, index)}
+      >
+        <label htmlFor={`new-item-${formId}`}>{label}</label>
+        <div className="insert-form-row">
+          <input
+            autoComplete="off"
+            id={`new-item-${formId}`}
+            value={newItemInput}
+            onChange={(event) => setNewItemInput(event.target.value)}
+            placeholder="lantern, rope, key…"
+            aria-describedby={`new-item-hint-${formId}`}
+            autoFocus
+            required
+          />
+          <button className="insert-confirm" type="submit" disabled={!newItemInput.trim()}>
+            Insert
+          </button>
+          <button
+            className="secondary-button insert-cancel"
+            type="button"
+            onClick={() => {
+              setInsertAfterId("");
+              setNewItemInput("");
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+        <p className="insert-hint" id={`new-item-hint-${formId}`}>
+          Separate items with commas to add several stops in order.
+        </p>
+      </form>
+    );
+  }
+
   const activeStop = cards[activeStopIndex] || null;
   const itemsById = indexItemsById(allQuests);
   function cardHeight(card) {
@@ -625,6 +668,10 @@ export default function QuestEditor({
     if (index >= 0) {
       renderedIndices.add(index);
     }
+  }
+  // The "Insert above" form lives on the first card.
+  if (insertAfterId === INSERT_AT_START && cards.length > 0) {
+    renderedIndices.add(0);
   }
   const renderedCards = [...renderedIndices].sort((a, b) => a - b);
 
@@ -1295,6 +1342,34 @@ export default function QuestEditor({
                   </button>
                   <div className="stop-index">{String(index + 1).padStart(2, "0")}</div>
                   <div className="stop-content">
+                    {index === 0 && (
+                      <div className="insert-above">
+                        <button
+                          className="secondary-button insert-button"
+                          type="button"
+                          disabled={
+                            Boolean(insertAfterId && insertAfterId !== INSERT_AT_START) ||
+                            cards.some(
+                              (currentCard) =>
+                                currentCard.itemLoading ||
+                                currentCard.settingLoading ||
+                                currentCard.blockerLoading,
+                            )
+                          }
+                          onClick={() => {
+                            setInsertAfterId((current) =>
+                              current === INSERT_AT_START ? "" : INSERT_AT_START,
+                            );
+                            setNewItemInput("");
+                          }}
+                        >
+                          <FontAwesomeIcon icon={faPlus} />
+                          Insert above
+                        </button>
+                        {insertAfterId === INSERT_AT_START &&
+                          renderInsertForm("start", "New items before the first stop", -1)}
+                      </div>
+                    )}
                     <p className="stop-kicker">ITEM</p>
                     <label className="item-field-label" htmlFor={`item-${card.id}`}>
                       Item
@@ -1670,49 +1745,8 @@ export default function QuestEditor({
                       <FontAwesomeIcon icon={faPlus} />
                       Insert item after
                     </button>
-                    {insertAfterId === card.id && (
-                      <form
-                        autoComplete="off"
-                        className="insert-form"
-                        onSubmit={(event) => handleInsertItem(event, index)}
-                      >
-                        <label htmlFor={`new-item-${card.id}`}>
-                          New items after {card.item}
-                        </label>
-                        <div className="insert-form-row">
-                          <input
-                            autoComplete="off"
-                            id={`new-item-${card.id}`}
-                            value={newItemInput}
-                            onChange={(event) => setNewItemInput(event.target.value)}
-                            placeholder="lantern, rope, key…"
-                            aria-describedby={`new-item-hint-${card.id}`}
-                            autoFocus
-                            required
-                          />
-                          <button
-                            className="insert-confirm"
-                            type="submit"
-                            disabled={!newItemInput.trim()}
-                          >
-                            Insert
-                          </button>
-                          <button
-                            className="secondary-button insert-cancel"
-                            type="button"
-                            onClick={() => {
-                              setInsertAfterId("");
-                              setNewItemInput("");
-                            }}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                        <p className="insert-hint" id={`new-item-hint-${card.id}`}>
-                          Separate items with commas to add several stops in order.
-                        </p>
-                      </form>
-                    )}
+                    {insertAfterId === card.id &&
+                      renderInsertForm(card.id, `New items after ${card.item}`, index)}
                   </div>
                 </article>
                 </div>

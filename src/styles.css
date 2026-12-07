@@ -1415,3 +1415,12 @@ h1 {
   color: #34402c;
   background: #fff;
 }
+
+/* "Insert above" at the top of the first stop card */
+.insert-above {
+  margin-bottom: 14px;
+}
+
+.insert-above .insert-button {
+  margin-top: 0;
+}
