@@ -578,18 +578,15 @@ h1 {
 
 .summary-main {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 18px;
-}
-
-.summary-details {
+  gap: 8px;
   min-width: 0;
 }
 
+/* Top row: item on the left, setting on the right. */
 .summary-fields {
   display: grid;
-  gap: 8px;
-  margin-top: 5px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .summary-fields > div {
@@ -607,13 +604,19 @@ h1 {
   text-overflow: ellipsis;
 }
 
+/* Bottom row: blocker on the left, notes on the right. */
 .summary-aside {
   display: grid;
-  align-content: start;
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
   min-width: 0;
-  padding-left: 16px;
-  border-left: 1px solid #dce1d4;
+  padding-top: 8px;
+  border-top: 1px solid #dce1d4;
+}
+
+/* Notes keep the right column even when there is no blocker. */
+.summary-notes {
+  grid-column: 2;
 }
 
 .summary-notes p {
@@ -853,10 +856,6 @@ h1 {
 .route-stop-select:focus-visible {
   outline: 2px solid #526844;
   outline-offset: 2px;
-}
-
-.route-stop .summary-fields {
-  gap: 4px;
 }
 
 .route-stop .summary-fields strong {
@@ -1220,14 +1219,14 @@ h1 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .summary-main {
+  /* Narrow screens stack the blocker above the notes. */
+  .summary-aside {
     grid-template-columns: 1fr;
     gap: 8px;
   }
 
-  .summary-aside {
-    padding-left: 0;
-    border-left: 0;
+  .summary-notes {
+    grid-column: auto;
   }
 
   .stop-card {

@@ -889,39 +889,41 @@ export default function QuestEditor({
   }
 
   // A stop's details, read-only: shown in the current stop panel and in each route list row.
+  // Top row: item on the left, setting on the right. Bottom row: blocker and notes.
   function renderStopSummary(card, position) {
+    const notes = card.notes?.trim();
     return (
       <div className="summary-main">
-        <div className="summary-details">
-          <span className="summary-position">{position}</span>
-          <div className="summary-fields">
-            {/* A stop with foreign items shows its compound item in place of its own item. */}
-            <div>
-              <span>{hasForeignItems(card) ? "Compound item" : "Item"}</span>
-              <strong>{compoundItem(card, itemsById) || "Unnamed item"}</strong>
-            </div>
-            <div>
-              <span>Setting</span>
-              <strong>
-                {card.setting || (card.settingLoading ? "Finding setting…" : "Choose a setting")}
-              </strong>
-            </div>
+        <span className="summary-position">{position}</span>
+        <div className="summary-fields">
+          {/* A stop with foreign items shows its compound item in place of its own item. */}
+          <div>
+            <span>{hasForeignItems(card) ? "Compound item" : "Item"}</span>
+            <strong>{compoundItem(card, itemsById) || "Unnamed item"}</strong>
+          </div>
+          <div>
+            <span>Setting</span>
+            <strong>
+              {card.setting || (card.settingLoading ? "Finding setting…" : "Choose a setting")}
+            </strong>
           </div>
         </div>
-        <div className="summary-aside">
-          {card.blocker && (
-            <div className="summary-blocker">
-              <span>Blocker</span>
-              <p>{card.blocker}</p>
-            </div>
-          )}
-          {card.notes?.trim() && (
-            <div className="summary-blocker summary-notes">
-              <span>Notes</span>
-              <p>{card.notes.trim()}</p>
-            </div>
-          )}
-        </div>
+        {(card.blocker || notes) && (
+          <div className="summary-aside">
+            {card.blocker && (
+              <div className="summary-blocker">
+                <span>Blocker</span>
+                <p>{card.blocker}</p>
+              </div>
+            )}
+            {notes && (
+              <div className="summary-blocker summary-notes">
+                <span>Notes</span>
+                <p>{notes}</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }
