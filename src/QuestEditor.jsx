@@ -629,6 +629,13 @@ export default function QuestEditor({
 
   const activeStop = cards[activeStopIndex] || null;
   const itemsById = indexItemsById(allQuests);
+  // The navigator's stop as shown in the navigator and its map cell: the compound item when
+  // the stop has foreign items, otherwise its own item.
+  const activeItemName = activeStop
+    ? hasForeignItems(activeStop)
+      ? compoundItem(activeStop, itemsById)
+      : activeStop.item.trim()
+    : "";
   function cardHeight(card) {
     return cardHeightsRef.current.get(card.id) ?? ESTIMATED_CARD_HEIGHT;
   }
@@ -1041,6 +1048,9 @@ export default function QuestEditor({
                   )}
                 </div>
               )}
+              {isActive && !isEditing && (
+                <span className="map-cell-item">{activeItemName || "Unnamed item"}</span>
+              )}
             </div>
           );
         })}
@@ -1163,17 +1173,10 @@ export default function QuestEditor({
                 </span>
                 <div className="summary-fields">
                   {/* A stop with foreign items shows its compound item in place of its own item. */}
-                  {hasForeignItems(activeStop) ? (
-                    <div>
-                      <span>Compound item</span>
-                      <strong>{compoundItem(activeStop, itemsById) || "Unnamed item"}</strong>
-                    </div>
-                  ) : (
-                    <div>
-                      <span>Item</span>
-                      <strong>{activeStop.item || "Unnamed item"}</strong>
-                    </div>
-                  )}
+                  <div>
+                    <span>{hasForeignItems(activeStop) ? "Compound item" : "Item"}</span>
+                    <strong>{activeItemName || "Unnamed item"}</strong>
+                  </div>
                   <div>
                     <span>Setting</span>
                     <strong>

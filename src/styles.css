@@ -1430,3 +1430,13 @@ h1 {
   display: block;
   margin-top: 2px;
 }
+
+/* The navigator stop's item (or compound item) inside its highlighted map cell */
+.map-cell-item {
+  margin-top: 6px;
+  color: #526844;
+  font-family: system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
