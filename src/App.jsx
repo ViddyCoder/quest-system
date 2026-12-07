@@ -405,8 +405,8 @@ export default function App() {
     setQuests((current) => current.map((quest) => (quest.id === id ? update(quest) : quest)));
   }
 
-  // Returns the id of a stop's item, first giving it one if it has none, so stops in other
-  // quests can link to it. Ids given since the last render are remembered so a second link
+  // Returns the id of a stop's item, first giving it one if it has none, so other stops can
+  // link to it. Ids given since the last render are remembered so a second link
   // made before then reuses the same id.
   const givenItemIdsRef = useRef(new Map()); // card id -> item id
   function linkForeignItem(questId, cardId) {

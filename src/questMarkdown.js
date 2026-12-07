@@ -10,8 +10,8 @@
 //   ## Route
 //   | Stop | Item | Setting | Blocker | Notes | Foreign | Id |
 //
-// Id: a globally unique id given to a stop's item once a stop in another quest links to it;
-// empty otherwise. Foreign: the ids of items from other quests that this stop combines with its
+// Id: a globally unique id given to a stop's item once another stop (in any quest) links to it;
+// empty otherwise. Foreign: the ids of items from other stops that this stop combines with its
 // own item, in order, with "*" marking where its own item goes (e.g. "*, i-3k9x0q2m7a").
 // Files without the Foreign and Id columns still load: columns are found by their header.
 
@@ -224,7 +224,7 @@ export function parseQuestsMarkdown(markdown) {
   });
 }
 
-// The Foreign cell: empty unless the stop links items from other quests.
+// The Foreign cell: empty unless the stop links items from other stops.
 function serializeParts(parts) {
   return parts && parts.some((part) => part !== OWN_ITEM) ? parts.join(", ") : "";
 }
