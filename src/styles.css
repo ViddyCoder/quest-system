@@ -44,6 +44,14 @@ button:disabled {
   margin: 0 auto;
 }
 
+.app-footer {
+  width: min(940px, 100%);
+  margin: 40px auto 0;
+  color: #6b736b;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 .page-header {
   display: flex;
   align-items: end;

@@ -48,6 +48,7 @@ import {
   getClaudeModel,
   subscribeClaude,
 } from "./llm/claude";
+import { APP_VERSION } from "./version";
 
 const STORAGE_KEY = "quest-system:quest";
 // Where the remembered api.key file handle is stored (see fileSync.js); never the key itself.
@@ -984,6 +985,8 @@ export default function App() {
           </span>
         </footer>
       </div>
+
+      <footer className="app-footer">Quest Maker v{APP_VERSION}</footer>
     </main>
   );
 }
