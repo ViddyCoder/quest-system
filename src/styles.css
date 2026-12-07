@@ -1101,7 +1101,8 @@ h1 {
   min-height: 76px;
   margin: 7px 0 10px;
   padding: 8px 0;
-  resize: vertical;
+  resize: none; /* sized to its text by AutoGrowTextarea */
+  overflow: hidden;
   border: 0;
   color: #252b25;
   background: transparent;

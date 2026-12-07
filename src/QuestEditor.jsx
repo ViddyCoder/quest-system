@@ -142,6 +142,42 @@ function moveStopsToMap(cards, previousSettings, nextSettings) {
   });
 }
 
+// A textarea that grows (and shrinks, down to its rows / min-height) to show all its text.
+function AutoGrowTextarea(props) {
+  const ref = useRef(null);
+  const { value } = props;
+
+  useLayoutEffect(() => {
+    const textarea = ref.current;
+    if (!textarea) {
+      return undefined;
+    }
+
+    function fit() {
+      textarea.style.height = "auto";
+      const borders = textarea.offsetHeight - textarea.clientHeight;
+      textarea.style.height = `${textarea.scrollHeight + borders}px`;
+    }
+    fit();
+
+    // Refit when the card's width changes, since the text wraps differently.
+    if (typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    let width = textarea.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (textarea.clientWidth !== width) {
+        width = textarea.clientWidth;
+        fit();
+      }
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [value]);
+
+  return <textarea ref={ref} {...props} />;
+}
+
 function hasForeignItems(card) {
   return card.parts.some((part) => part !== OWN_ITEM);
 }
@@ -1705,7 +1741,7 @@ export default function QuestEditor({
                       )}
                       <div className="blocker-result">
                         <span>BLOCKER</span>
-                        <textarea
+                        <AutoGrowTextarea
                           autoComplete="off"
                           className="blocker-editor"
                           aria-label={`Blocker for ${card.item || `stop ${index + 1}`}`}
