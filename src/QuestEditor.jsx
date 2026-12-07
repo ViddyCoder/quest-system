@@ -1162,14 +1162,16 @@ export default function QuestEditor({
                   STOP {String(activeStopIndex + 1).padStart(2, "0")} / {cards.length}
                 </span>
                 <div className="summary-fields">
-                  <div>
-                    <span>Item</span>
-                    <strong>{activeStop.item || "Unnamed item"}</strong>
-                  </div>
-                  {hasForeignItems(activeStop) && (
+                  {/* A stop with foreign items shows its compound item in place of its own item. */}
+                  {hasForeignItems(activeStop) ? (
                     <div>
                       <span>Compound item</span>
-                      <strong>{compoundItem(activeStop, itemsById) || "—"}</strong>
+                      <strong>{compoundItem(activeStop, itemsById) || "Unnamed item"}</strong>
+                    </div>
+                  ) : (
+                    <div>
+                      <span>Item</span>
+                      <strong>{activeStop.item || "Unnamed item"}</strong>
                     </div>
                   )}
                   <div>
