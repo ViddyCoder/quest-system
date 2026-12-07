@@ -1487,11 +1487,11 @@ export default function QuestEditor({
                     )}
 
                     <div className="foreign-items">
-                      <label className="notes-label" htmlFor={`foreign-${card.id}`}>
-                        Foreign items <span>Optional · items from other quests</span>
-                      </label>
                       {hasForeignItems(card) && (
                         <>
+                          <p className="notes-label">
+                            Foreign items <span>Items from other quests</span>
+                          </p>
                           <ol className="compound-parts" aria-label="Compound item order">
                             {card.parts.map((part, partIndex) => {
                               const own = part === OWN_ITEM;
@@ -1557,10 +1557,26 @@ export default function QuestEditor({
                           </p>
                         </>
                       )}
+                      {/* "+ Item" opens the search for an item from another quest. */}
+                      {!searching ? (
+                        <button
+                          className="secondary-button foreign-add-button"
+                          type="button"
+                          title="Add an item from another quest"
+                          onClick={() =>
+                            setForeignSearch({ cardId: card.id, text: "", highlight: 0 })
+                          }
+                        >
+                          <FontAwesomeIcon icon={faPlus} />
+                          Item
+                        </button>
+                      ) : (
                       <input
                         autoComplete="off"
                         className="foreign-input"
                         id={`foreign-${card.id}`}
+                        aria-label="Search items in other quests"
+                        autoFocus
                         role="combobox"
                         aria-expanded={suggestions.length > 0}
                         aria-controls={`foreign-suggestions-${card.id}`}
@@ -1570,7 +1586,7 @@ export default function QuestEditor({
                             : undefined
                         }
                         placeholder="Type an item or words from its notes, in another quest…"
-                        value={searching ? foreignSearch.text : ""}
+                        value={foreignSearch.text}
                         onChange={(event) =>
                           setForeignSearch({
                             cardId: card.id,
@@ -1598,12 +1614,9 @@ export default function QuestEditor({
                             closeForeignSearch();
                           }
                         }}
-                        onBlur={() => {
-                          if (searching) {
-                            closeForeignSearch();
-                          }
-                        }}
+                        onBlur={closeForeignSearch}
                       />
+                      )}
                       {searching && foreignSearch.text.trim() && (
                         <ul
                           className="foreign-suggestions"
