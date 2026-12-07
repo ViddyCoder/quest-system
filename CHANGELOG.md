@@ -7,6 +7,26 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.1.1] - 2026-12-07
+
+### Added
+
+- Installable app with offline mode: Quest Maker can be installed from Chrome (including on
+  Android) and opens without a connection once it has loaded.
+- Update check: the footer has a "Check for updates" button, the app also checks hourly and when
+  it comes back to the foreground, and a prompt offers to reload when a new version is ready.
+- App icons, used for the installed app and the browser tab.
+
+### Changed
+
+- The stop summary (current stop card and route list) shows the item and setting side by side on
+  top, with the blocker and notes side by side below.
+- Deleting a stop or quest whose item other stops use as a foreign item now gives those stops
+  their compound name as their own item, without foreign items, instead of leaving a missing
+  item. Deleting a quest now warns how many stops in other quests this affects.
+- Generated blockers are written as a two-sentence lock-and-key puzzle premise: the setting, the
+  goal and the obstacle, then "You need" the next item and how it gets past the obstacle.
+
 ## [1.1.0] - 2026-12-07
 
 ### Changed
