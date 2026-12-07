@@ -91,12 +91,10 @@ export async function pickNewFile() {
   return window.showSaveFilePicker({ suggestedName: "quest.md", types: FILE_TYPES });
 }
 
-// Picks the api.key file. Any file can still be chosen from the picker's "All files" option.
+// Picks the api.key file. No file-type filter: Android's picker filters by MIME type, and a
+// .key file has none it recognises, so a filter would grey out the very file needed.
 export async function pickKeyFile() {
-  const [handle] = await window.showOpenFilePicker({
-    types: [{ description: "API key file", accept: { "application/json": [".key", ".json"] } }],
-    multiple: false,
-  });
+  const [handle] = await window.showOpenFilePicker({ multiple: false });
   return handle;
 }
 

@@ -810,7 +810,7 @@ export default function App() {
         <input
           ref={claudeKeyInputRef}
           type="file"
-          accept=".key,.json,application/json,text/plain"
+          // No accept filter: mobile pickers filter by MIME type and grey out .key files.
           hidden
           onChange={handleClaudeKeyFile}
         />
