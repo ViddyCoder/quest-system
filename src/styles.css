@@ -816,6 +816,25 @@ h1 {
   right: 0;
 }
 
+/* The active stop's editing card, opened by the navigator's Edit button. */
+.inline-stop-editor {
+  margin-top: 12px;
+}
+
+/* Stands in for a stop in the route list while it is open in the inline editor. */
+.stop-card-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border: 1px dashed #cbd2c2;
+  border-radius: 15px;
+  color: #77806d;
+  background: rgba(255, 255, 255, 0.5);
+  font-size: 0.82rem;
+}
+
 .stop-card {
   position: relative;
   scroll-margin-top: 16px;
@@ -913,7 +932,8 @@ h1 {
   font-size: 0.76rem;
 }
 
-.delete-quest-button {
+.delete-quest-button,
+.delete-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -927,11 +947,13 @@ h1 {
   font-weight: 800;
 }
 
-.delete-quest-button:hover:not(:disabled) {
+.delete-quest-button:hover:not(:disabled),
+.delete-button:hover:not(:disabled) {
   background: #f6ebe7;
 }
 
-.delete-quest-button:disabled {
+.delete-quest-button:disabled,
+.delete-button:disabled {
   cursor: default;
 }
 
@@ -944,26 +966,13 @@ h1 {
   font-weight: 800;
 }
 
-.delete-stop-button {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: #8a9180;
-  background: transparent;
-  font-size: 0.95rem;
-  line-height: 1;
-}
-
-.delete-stop-button:hover:not(:disabled) {
-  color: #a3412f;
-  background: #f6ebe7;
+/* The bottom of a stop's editing card, holding its Delete button. */
+.stop-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #dce1d4;
 }
 
 .suggest-setting-button {
