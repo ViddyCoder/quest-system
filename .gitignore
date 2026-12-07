@@ -1,3 +1,7 @@
 node_modules
 dist
 .env
+
+# Claude API key file used by "Connect Claude"
+api.key
+*.key

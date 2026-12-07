@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck,
@@ -8,6 +8,8 @@ import {
   faFileImport,
   faFolderOpen,
   faLinkSlash,
+  faPlug,
+  faPlugCircleXmark,
   faPen,
   faPlus,
   faRotate,
@@ -36,6 +38,12 @@ import {
   writeFile,
 } from "./fileSync";
 import QuestEditor, { toCards } from "./QuestEditor";
+import {
+  connectClaude,
+  disconnectClaude,
+  getClaudeModel,
+  subscribeClaude,
+} from "./llm/claude";
 
 const STORAGE_KEY = "quest-system:quest";
 const SYNC_DELAY_MS = 1200; // wait this long after the last edit before saving to the synced file
@@ -151,6 +159,10 @@ export default function App() {
   // Tracks the tab being renamed so a blur fired after Enter or Escape is ignored.
   const editingTabRef = useRef("");
   const importInputRef = useRef(null);
+  const claudeKeyInputRef = useRef(null);
+  const claudeModel = useSyncExternalStore(subscribeClaude, getClaudeModel);
+  const [claudeConnecting, setClaudeConnecting] = useState(false);
+  const [claudeError, setClaudeError] = useState("");
   const [syncHandle, setSyncHandle] = useState(null);
   // kind: idle | synced | loaded | waiting | needs-permission | conflict | error
   const [syncStatus, setSyncStatus] = useState({ kind: "idle", text: "" });
@@ -507,6 +519,25 @@ export default function App() {
     }
   }
 
+  // Reads the picked api.key file and connects to Claude with it.
+  async function handleClaudeKeyFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+
+    setClaudeError("");
+    setClaudeConnecting(true);
+    try {
+      await connectClaude(await file.text());
+    } catch (error) {
+      setClaudeError(error.message);
+    } finally {
+      setClaudeConnecting(false);
+    }
+  }
+
   const fileControls = (
     <>
       <div className="load-controls">
@@ -623,6 +654,57 @@ export default function App() {
             </div>
           )}
         </div>
+      )}
+      <div className="claude-controls">
+        {claudeModel ? (
+          <>
+            <span className="file-sync-name">
+              <FontAwesomeIcon icon={faPlug} />
+              Connected to Claude · <strong>{claudeModel}</strong>
+            </span>
+            <button
+              className="secondary-button load-button"
+              type="button"
+              disabled={anyBusy}
+              onClick={disconnectClaude}
+            >
+              <FontAwesomeIcon icon={faPlugCircleXmark} />
+              Disconnect Claude
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              className="secondary-button load-button"
+              type="button"
+              disabled={claudeConnecting || anyBusy}
+              onClick={() => claudeKeyInputRef.current?.click()}
+            >
+              {claudeConnecting ? (
+                <span className="spinner" aria-hidden="true" />
+              ) : (
+                <FontAwesomeIcon icon={faPlug} />
+              )}
+              {claudeConnecting ? "Connecting…" : "Connect Claude"}
+            </button>
+            <span>
+              Pick your api.key file to send suggestions and blockers to Claude instead of the
+              local model. The key stays in this tab and is forgotten on reload.
+            </span>
+          </>
+        )}
+        <input
+          ref={claudeKeyInputRef}
+          type="file"
+          accept=".key,.json,application/json,text/plain"
+          hidden
+          onChange={handleClaudeKeyFile}
+        />
+      </div>
+      {claudeError && (
+        <p className="inline-error" role="alert">
+          {claudeError}
+        </p>
       )}
       {fileMessage && (
         <p className="save-message file-message" role="status">

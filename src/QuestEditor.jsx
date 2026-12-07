@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -15,6 +15,8 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { LLM_ENABLED } from "./features";
+import { getClaudeModel, subscribeClaude } from "./llm/claude";
+import { requestTask } from "./llm/requestTask";
 import { OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
 
 const SNIPPET_RADIUS = 40;
@@ -128,21 +130,6 @@ function hasForeignItems(card) {
   return card.parts.some((part) => part !== OWN_ITEM);
 }
 
-async function postJson(url, payload) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const result = await response.json();
-
-  if (!response.ok) {
-    throw new Error(result.error || "The request failed");
-  }
-
-  return result;
-}
-
 // Edits one quest: its map and route. State lives in the parent's quest list, keyed by quest id,
 // so LLM requests that finish after switching tabs still update the right quest.
 // allQuests supplies foreign items; linkForeignItem(questId, cardId) returns that stop's item id,
@@ -155,6 +142,9 @@ export default function QuestEditor({
   fileControls,
 }) {
   const { id: questId, settings, cards } = quest;
+  // LLM buttons need the dev server's local model or a connected Claude.
+  const claudeModel = useSyncExternalStore(subscribeClaude, getClaudeModel);
+  const llmAvailable = LLM_ENABLED || Boolean(claudeModel);
   // The foreign item search being typed: one card at a time.
   const [foreignSearch, setForeignSearch] = useState({ cardId: "", text: "", highlight: 0 });
   const [insertAfterId, setInsertAfterId] = useState("");
@@ -231,7 +221,7 @@ export default function QuestEditor({
     updateQuest(questId, (current) => ({ ...current, layoutLoading: true, layoutError: "" }));
 
     try {
-      const { settings: layout } = await postJson("/api/layout", {
+      const { settings: layout } = await requestTask("layout", {
         mapSetting: quest.mapSetting,
       });
 
@@ -396,7 +386,7 @@ export default function QuestEditor({
     updateCard(card.id, { settingLoading: true, settingError: "" });
 
     try {
-      const { setting } = await postJson("/api/placement", {
+      const { setting } = await requestTask("placement", {
         item: card.item,
         settings,
       });
@@ -500,7 +490,7 @@ export default function QuestEditor({
 
     try {
       // Stops with foreign items are sent as compound items.
-      const { blocker } = await postJson("/api/blocker", {
+      const { blocker } = await requestTask("blocker", {
         item: compoundItem(card, itemsById),
         nextItem: compoundItem(nextCard, itemsById),
         setting: card.setting,
@@ -781,7 +771,7 @@ export default function QuestEditor({
             </div>
           )}
         </div>
-        {LLM_ENABLED && (
+        {llmAvailable && (
           <button
             className="blocker-button suggest-layout-button"
             type="button"
@@ -1387,7 +1377,7 @@ export default function QuestEditor({
                           </option>
                         ))}
                       </select>
-                      {LLM_ENABLED && (
+                      {llmAvailable && (
                         <button
                           className="secondary-button suggest-setting-button"
                           type="button"
@@ -1422,7 +1412,7 @@ export default function QuestEditor({
                     )}
 
                     <div className="blocker-area">
-                      {LLM_ENABLED && (
+                      {llmAvailable && (
                         <button
                           className="blocker-button"
                           type="button"
