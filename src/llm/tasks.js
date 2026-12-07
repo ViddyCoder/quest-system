@@ -97,7 +97,60 @@ function getLayout({ content }) {
   return distinct.length >= 9 ? distinct.slice(0, 9) : null;
 }
 
+// Reads one short item name from a reply: the first non-empty line, without list markers,
+// labels, quotes, formatting or a trailing full stop.
+function cleanItem(line) {
+  const item = line
+    .replace(/\*\*|__|`/g, "")
+    .replace(/^\s*(?:\d+\s*[.):-]|[-*•])\s*/, "")
+    .replace(/^(?:suggested )?item\s*:\s*/i, "")
+    .replace(/^[*_]+|[*_]+$/g, "")
+    .replace(/[.!]$/, "")
+    .replace(/^["'“]|["'”]$/g, "")
+    .replace(/[.!]$/, "")
+    .trim();
+  return item && item.length <= 60 ? item : "";
+}
+
+// Reads up to `count` distinct item names from a reply listing one per line (numbered,
+// bulleted or plain), falling back to a single comma-separated line.
+function getItems({ content }, count) {
+  let lines = (content || "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+  if (lines.length === 1) {
+    lines = lines[0].split(",");
+  }
+
+  const items = [];
+  for (const item of lines.map(cleanItem)) {
+    if (item && !items.some((existing) => existing.toLowerCase() === item.toLowerCase())) {
+      items.push(item);
+    }
+  }
+  return items.slice(0, count);
+}
+
+export const ITEM_CHOICES = 5;
+
 const TASKS = {
+  item: {
+    validate: ({ notes }) =>
+      typeof notes !== "string" || !notes.trim() ? "Notes are required to suggest an item" : "",
+    request: ({ notes }) => ({
+      system:
+        "You suggest items for the stops of an adventure quest. Based on the notes for a stop, " +
+        `suggest ${ITEM_CHOICES} different concrete, physical items that a player could find and carry. ` +
+        "Reply with exactly one item name per line, each one to three words, with no numbering, " +
+        "no explanation and no formatting.",
+      user: `Notes: ${notes.trim()}`,
+      maxTokens: 3000,
+    }),
+    parse: (reply) => {
+      const items = getItems(reply, ITEM_CHOICES);
+      return items.length > 0 && { items };
+    },
+    failure: "The model did not return any items. Try suggesting again.",
+  },
+
   placement: {
     validate: ({ item, settings }) =>
       !item || !Array.isArray(settings) || settings.length === 0

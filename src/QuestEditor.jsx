@@ -90,6 +90,9 @@ export function toCards(stops) {
       blocker: stop.blocker || "",
       blockerLoading: false,
       blockerError: "",
+      itemLoading: false,
+      itemError: "",
+      itemChoices: [], // suggested items waiting for the user to pick one
       notes: stop.notes || "",
       // The stop's own item (OWN_ITEM) and linked foreign item ids, in compound order.
       parts: stop.parts ? [...stop.parts] : parseParts(""),
@@ -189,7 +192,7 @@ export default function QuestEditor({
   const busy =
     Boolean(insertAfterId) ||
     layoutLoading ||
-    cards.some((card) => card.settingLoading || card.blockerLoading);
+    cards.some((card) => card.itemLoading || card.settingLoading || card.blockerLoading);
 
   function startEditingMapSetting() {
     editingMapSettingRef.current = true;
@@ -379,6 +382,18 @@ export default function QuestEditor({
   // Renaming an item keeps every blocker as written; regenerate or edit them by hand if needed.
   function handleItemChange(cardId, item) {
     updateCard(cardId, { item });
+  }
+
+  // Asks the LLM for items that fit the stop's notes; the user picks one from the choices.
+  async function handleSuggestItem(card) {
+    updateCard(card.id, { itemLoading: true, itemError: "", itemChoices: [] });
+
+    try {
+      const { items } = await requestTask("item", { notes: card.notes || "" });
+      updateCard(card.id, { itemChoices: items, itemLoading: false });
+    } catch (error) {
+      updateCard(card.id, { itemLoading: false, itemError: error.message });
+    }
   }
 
   async function handleSuggestSetting(card) {
@@ -1184,14 +1199,71 @@ export default function QuestEditor({
                     <label className="item-field-label" htmlFor={`item-${card.id}`}>
                       Item
                     </label>
-                    <input
-                      autoComplete="off"
-                      className="item-editor"
-                      id={`item-${card.id}`}
-                      value={card.item}
-                      onChange={(event) => handleItemChange(card.id, event.target.value)}
-                      required
-                    />
+                    <div className="item-row">
+                      <input
+                        autoComplete="off"
+                        className="item-editor"
+                        id={`item-${card.id}`}
+                        value={card.item}
+                        onChange={(event) => handleItemChange(card.id, event.target.value)}
+                        disabled={card.itemLoading}
+                        required
+                      />
+                      {llmAvailable && (
+                        <button
+                          className="secondary-button suggest-setting-button"
+                          type="button"
+                          title={
+                            card.notes?.trim()
+                              ? "Suggest an item from this stop's notes"
+                              : "Write notes for this stop first"
+                          }
+                          disabled={!card.notes?.trim() || card.itemLoading || layoutLoading}
+                          onClick={() => handleSuggestItem(card)}
+                        >
+                          {card.itemLoading ? (
+                            <>
+                              <span className="spinner" aria-hidden="true" />
+                              Suggesting…
+                            </>
+                          ) : (
+                            <>
+                              <FontAwesomeIcon icon={faWandMagicSparkles} />
+                              Suggest Item
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                    {card.itemChoices?.length > 0 && (
+                      <div className="item-choices" role="group" aria-label="Suggested items">
+                        <span>Pick an item:</span>
+                        {card.itemChoices.map((choice) => (
+                          <button
+                            key={choice}
+                            className="item-choice"
+                            type="button"
+                            onClick={() => updateCard(card.id, { item: choice, itemChoices: [] })}
+                          >
+                            {choice}
+                          </button>
+                        ))}
+                        <button
+                          className="map-cell-icon-button"
+                          type="button"
+                          aria-label="Dismiss suggested items"
+                          title="Dismiss"
+                          onClick={() => updateCard(card.id, { itemChoices: [] })}
+                        >
+                          <FontAwesomeIcon icon={faXmark} />
+                        </button>
+                      </div>
+                    )}
+                    {card.itemError && (
+                      <p className="inline-error" role="alert">
+                        {card.itemError}
+                      </p>
+                    )}
 
                     <div className="foreign-items">
                       <label className="notes-label" htmlFor={`foreign-${card.id}`}>
@@ -1483,7 +1555,9 @@ export default function QuestEditor({
                         Boolean(insertAfterId && insertAfterId !== card.id) ||
                         cards.some(
                           (currentCard) =>
-                            currentCard.settingLoading || currentCard.blockerLoading,
+                            currentCard.itemLoading ||
+                            currentCard.settingLoading ||
+                            currentCard.blockerLoading,
                         )
                       }
                       onClick={() => {

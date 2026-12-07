@@ -1345,3 +1345,46 @@ h1 {
   color: #828a7b;
   font-size: 0.76rem;
 }
+
+/* Item name with its "Suggest Item" button */
+.item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 15px;
+}
+
+.item-row .item-editor {
+  flex: 1 1 220px;
+  margin-bottom: 0;
+}
+
+/* Suggested items to pick from, under the item name */
+.item-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: -6px 0 15px;
+}
+
+.item-choices > span {
+  color: #828a7b;
+  font-size: 0.76rem;
+}
+
+.item-choice {
+  padding: 5px 11px;
+  border: 1px solid #cbd2c2;
+  border-radius: 999px;
+  color: #34402c;
+  background: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.9rem;
+}
+
+.item-choice:hover {
+  border-color: #758d61;
+  background: #e8efe0;
+}

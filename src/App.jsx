@@ -141,7 +141,7 @@ function newItemId(quests, reserved) {
 function isQuestBusy(quest) {
   return (
     quest.layoutLoading ||
-    quest.cards.some((card) => card.settingLoading || card.blockerLoading)
+    quest.cards.some((card) => card.itemLoading || card.settingLoading || card.blockerLoading)
   );
 }
 
