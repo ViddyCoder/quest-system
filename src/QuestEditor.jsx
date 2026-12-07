@@ -152,7 +152,6 @@ export default function QuestEditor({
   allQuests,
   linkForeignItem,
   updateQuest,
-  fileControls,
 }) {
   const { id: questId, settings, cards } = quest;
   // The foreign item search being typed: one card at a time.
@@ -1132,8 +1131,6 @@ export default function QuestEditor({
           </div>
         )}
       </section>
-
-      {fileControls}
 
       {cards.length > 0 && (
         <section className="route-section" aria-label="Generated placements">

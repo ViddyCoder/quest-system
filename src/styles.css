@@ -671,11 +671,17 @@ h1 {
   background: #425636;
 }
 
+.file-controls {
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #dfe3d8;
+}
+
 .load-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin: 25px 0 0;
 }
 
 .load-button {

@@ -640,6 +640,10 @@ export default function App() {
   return (
     <main className="app">
       <div className="workspace">
+        <section className="file-controls" aria-label="Import, export and file sync">
+          {fileControls}
+        </section>
+
         <header className="page-header">
           <div>
             <p className="eyebrow">The Quest System</p>
@@ -747,7 +751,6 @@ export default function App() {
           allQuests={quests}
           linkForeignItem={linkForeignItem}
           updateQuest={updateQuest}
-          fileControls={fileControls}
         />
 
         <footer className="quest-danger-zone">
