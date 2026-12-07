@@ -66,11 +66,12 @@ function loadActiveQuestId(quests) {
 }
 let nextQuestId = 0;
 
-function toQuest({ name, mapSetting = "", settings, cards }) {
+function toQuest({ name, description = "", mapSetting = "", settings, cards }) {
   nextQuestId += 1;
   return {
     id: `quest-${nextQuestId}`,
     name,
+    description,
     mapSetting,
     settings,
     cards: toCards(cards),
@@ -923,6 +924,23 @@ export default function App() {
                 </button>
               </div>
             )}
+          </div>
+          <div className="quest-description">
+            <label className="map-builder-label" htmlFor={`quest-description-${activeQuest.id}`}>
+              Description
+            </label>
+            <input
+              autoComplete="off"
+              id={`quest-description-${activeQuest.id}`}
+              value={activeQuest.description || ""}
+              onChange={(event) =>
+                updateQuest(activeQuest.id, (quest) => ({
+                  ...quest,
+                  description: event.target.value,
+                }))
+              }
+              placeholder="A quick description of this quest…"
+            />
           </div>
         </section>
         {tabEditError && (

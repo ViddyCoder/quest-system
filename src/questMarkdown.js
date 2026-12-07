@@ -3,6 +3,7 @@
 //   Saved: <timestamp>
 //
 //   # <Quest name>          (one section per quest)
+//   Description: <a quick description of the quest>   (optional)
 //   ## Map
 //   Setting: <what the map depicts>   (optional)
 //   - <nine settings>
@@ -25,6 +26,11 @@ function escapeMarkdownCell(value) {
 
 function unescapeMarkdownCell(value) {
   return value.replace(/<br>/gi, "\n");
+}
+
+// For "Key: value" lines, which (unlike table cells) are not split on pipes first.
+function unescapeMarkdownLine(value) {
+  return unescapeMarkdownCell(value.replace(/\\\|/g, "|"));
 }
 
 function parseMarkdownRow(line) {
@@ -77,7 +83,7 @@ function parseMap(lines) {
 
     const settingLine = line.match(/^\s*Setting:\s*(.*?)\s*$/i);
     if (settingLine) {
-      mapSetting = unescapeMarkdownCell(settingLine[1]);
+      mapSetting = unescapeMarkdownLine(settingLine[1]);
       continue;
     }
 
@@ -161,9 +167,28 @@ function parseRoute(lines, settings) {
   }));
 }
 
+// The optional "Description:" line between the quest's heading and its first "##" section.
+function parseDescription(lines) {
+  for (const line of lines) {
+    if (/^#{1,2}\s/.test(line.trim())) {
+      break;
+    }
+    const match = line.match(/^\s*Description:\s*(.*?)\s*$/i);
+    if (match) {
+      return unescapeMarkdownLine(match[1]);
+    }
+  }
+  return "";
+}
+
 function parseQuestLines(lines) {
   const { settings, mapSetting } = parseMap(lines);
-  return { mapSetting, settings, cards: parseRoute(lines, settings) };
+  return {
+    description: parseDescription(lines),
+    mapSetting,
+    settings,
+    cards: parseRoute(lines, settings),
+  };
 }
 
 /**
@@ -204,7 +229,7 @@ function serializeParts(parts) {
   return parts && parts.some((part) => part !== OWN_ITEM) ? parts.join(", ") : "";
 }
 
-function serializeQuest({ name, mapSetting, settings, cards }) {
+function serializeQuest({ name, description, mapSetting, settings, cards }) {
   const rows = cards.map((card, index) => {
     const cells = [
       index + 1,
@@ -221,6 +246,9 @@ function serializeQuest({ name, mapSetting, settings, cards }) {
   return [
     `# ${name}`,
     "",
+    ...(description?.trim()
+      ? [`Description: ${escapeMarkdownCell(description.trim())}`, ""]
+      : []),
     "## Map",
     ...(mapSetting?.trim() ? [`Setting: ${escapeMarkdownCell(mapSetting.trim())}`, ""] : []),
     ...settings.map((setting) => `- ${escapeMarkdownCell(setting)}`),

@@ -1450,3 +1450,41 @@ h1 {
   min-height: 32px;
   padding: 0 12px;
 }
+
+/* Generate / Regenerate blocker with its Undo button */
+.blocker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.blocker-undo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+/* Quick description in the Quest panel */
+.quest-description {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 6px;
+}
+
+.quest-description input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #d5dacd;
+  border-radius: 8px;
+  color: #414a3b;
+  background: #fff;
+  font-size: 0.84rem;
+}
+
+.quest-description input:focus {
+  outline: 0;
+  border-color: #758d61;
+}

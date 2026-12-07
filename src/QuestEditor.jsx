@@ -13,6 +13,7 @@ import {
   faMagnifyingGlass,
   faPen,
   faPlus,
+  faRotateLeft,
   faWandMagicSparkles,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
@@ -591,13 +592,30 @@ export default function QuestEditor({
         throw new Error("The model did not return a blocker.");
       }
 
-      updateCard(card.id, { blocker, blockerLoading: false });
+      // Keep the replaced blocker so Undo can restore it (in memory only; lost on reload).
+      setCards((current) =>
+        current.map((currentCard) =>
+          currentCard.id === card.id
+            ? {
+                ...currentCard,
+                blocker,
+                blockerLoading: false,
+                blockerUndo: currentCard.blocker,
+              }
+            : currentCard,
+        ),
+      );
     } catch (error) {
       updateCard(card.id, {
         blockerLoading: false,
         blockerError: error.message,
       });
     }
+  }
+
+  // Restores the blocker that the last generated one replaced.
+  function handleUndoBlocker(card) {
+    updateCard(card.id, { blocker: card.blockerUndo ?? "", blockerUndo: null });
   }
 
   function handleInsertItem(event, index) {
@@ -1725,6 +1743,7 @@ export default function QuestEditor({
                     )}
 
                     <div className="blocker-area">
+                      <div className="blocker-actions">
                       {llmAvailable && (
                         <button
                           className="blocker-button"
@@ -1752,6 +1771,22 @@ export default function QuestEditor({
                           )}
                         </button>
                       )}
+                      {card.blockerUndo != null && !card.blockerLoading && (
+                        <button
+                          className="secondary-button blocker-undo-button"
+                          type="button"
+                          title={
+                            card.blockerUndo
+                              ? "Put back the blocker this one replaced"
+                              : "Remove the generated blocker"
+                          }
+                          onClick={() => handleUndoBlocker(card)}
+                        >
+                          <FontAwesomeIcon icon={faRotateLeft} />
+                          Undo
+                        </button>
+                      )}
+                      </div>
                       <div className="blocker-result">
                         <span>BLOCKER</span>
                         <AutoGrowTextarea
