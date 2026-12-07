@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { TASK_NAMES, TaskError, runTask } from "./src/llm/tasks.js";
+
+// The app version comes from package.json; bump it there (npm version <x.y.z>).
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 async function readJson(request) {
   let body = "";
@@ -57,6 +61,9 @@ export default defineConfig(({ mode }) => {
   return {
     // GitHub Pages serves a project site from /<repo>/; the deploy workflow sets BASE_PATH.
     base: env.BASE_PATH || "/",
+    define: {
+      __APP_VERSION__: JSON.stringify(version),
+    },
     plugins: [
       react(),
       {

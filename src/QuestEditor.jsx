@@ -14,6 +14,7 @@ import {
   faPen,
   faPlus,
   faRotateLeft,
+  faTrashCan,
   faWandMagicSparkles,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
@@ -27,8 +28,8 @@ const MAX_FOREIGN_SUGGESTIONS = 8;
 // insertAfterId value for the first card's "Insert above" form (card ids look like "card-N").
 const INSERT_AT_START = "start";
 // The route list is windowed: only cards near the visible part of its scroll area are rendered.
-const ESTIMATED_CARD_HEIGHT = 460;
-const CARD_GAP = 12;
+const ESTIMATED_CARD_HEIGHT = 120;
+const CARD_GAP = 8;
 const OVERSCAN = 2; // cards rendered beyond each edge of the visible area
 
 // The navigator's current stop for each quest, keyed by quest name: { [name]: stopIndex }.
@@ -205,6 +206,8 @@ export default function QuestEditor({
   const [listScrollTop, setListScrollTop] = useState(0);
   const [listHeight, setListHeight] = useState(0);
   const [focusedCardId, setFocusedCardId] = useState("");
+  // The navigator's Edit opens the active stop's editing card under the navigation buttons.
+  const [inlineEditing, setInlineEditing] = useState(false);
   const [, setMeasureVersion] = useState(0);
   const listRef = useRef(null);
   const cardHeightsRef = useRef(new Map()); // card id -> measured height
@@ -430,24 +433,26 @@ export default function QuestEditor({
   }
 
   // Moves the navigator to a stop and scrolls the route list to it if it is out of view.
+  // An open insert form belongs to the stop the editor leaves, so it closes.
   function goToStop(index) {
+    if (index !== activeStopIndex) {
+      setInsertAfterId("");
+    }
     setActiveStopIndex(index);
     scrollListToStop(index);
   }
 
   function handleEditActiveStop() {
+    if (inlineEditing) {
+      setInlineEditing(false);
+      setInsertAfterId(""); // its insert form is hidden with the editor
+      return;
+    }
     if (!activeStop) {
       return;
     }
 
-    // Bring the card into the route list's window so it is rendered before scrolling the page.
-    scrollListToStop(activeStopIndex, { alignTop: true });
-
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(`stop-${activeStop.id}`)?.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
-      block: "start",
-    });
+    flushSync(() => setInlineEditing(true));
     document.getElementById(`item-${activeStop.id}`)?.focus({ preventScroll: true });
   }
 
@@ -693,6 +698,8 @@ export default function QuestEditor({
   }
 
   const activeStop = cards[activeStopIndex] || null;
+  // The stop whose editing card is open under the navigation buttons, if any.
+  const inlineEditId = inlineEditing && activeStop ? activeStop.id : "";
   const itemsById = indexItemsById(allQuests);
   // The navigator's stop as shown in the navigator and its map cell: the compound item when
   // the stop has foreign items, otherwise its own item.
@@ -738,16 +745,12 @@ export default function QuestEditor({
       renderedIndices.add(index);
     }
   }
-  // Keep a card that holds focus or an open insert form mounted even when scrolled away.
-  for (const id of [focusedCardId, insertAfterId]) {
-    const index = id ? cards.findIndex((card) => card.id === id) : -1;
-    if (index >= 0) {
-      renderedIndices.add(index);
-    }
-  }
-  // The "Insert above" form lives on the first card.
-  if (insertAfterId === INSERT_AT_START && cards.length > 0) {
-    renderedIndices.add(0);
+  // Keep a row that holds focus mounted even when scrolled away.
+  const focusedIndex = focusedCardId
+    ? cards.findIndex((card) => card.id === focusedCardId)
+    : -1;
+  if (focusedIndex >= 0) {
+    renderedIndices.add(focusedIndex);
   }
   const renderedCards = [...renderedIndices].sort((a, b) => a - b);
 
@@ -883,6 +886,526 @@ export default function QuestEditor({
   function clearSearch() {
     setSearchQuery("");
     searchInputRef.current?.focus();
+  }
+
+  // A stop's details, read-only: shown in the current stop panel and in each route list row.
+  function renderStopSummary(card, position) {
+    return (
+      <div className="summary-main">
+        <div className="summary-details">
+          <span className="summary-position">{position}</span>
+          <div className="summary-fields">
+            {/* A stop with foreign items shows its compound item in place of its own item. */}
+            <div>
+              <span>{hasForeignItems(card) ? "Compound item" : "Item"}</span>
+              <strong>{compoundItem(card, itemsById) || "Unnamed item"}</strong>
+            </div>
+            <div>
+              <span>Setting</span>
+              <strong>
+                {card.setting || (card.settingLoading ? "Finding setting…" : "Choose a setting")}
+              </strong>
+            </div>
+          </div>
+        </div>
+        <div className="summary-aside">
+          {card.blocker && (
+            <div className="summary-blocker">
+              <span>Blocker</span>
+              <p>{card.blocker}</p>
+            </div>
+          )}
+          {card.notes?.trim() && (
+            <div className="summary-blocker summary-notes">
+              <span>Notes</span>
+              <p>{card.notes.trim()}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // One stop's editing card, shown under the navigation buttons while the navigator's Edit is open.
+  function renderStopCard(index) {
+    const card = cards[index];
+    const nextCard = cards[(index + 1) % cards.length];
+    const itemName = compoundItem(card, itemsById);
+    const nextItemName = compoundItem(nextCard, itemsById);
+    const searching = foreignSearch.cardId === card.id;
+    const foreignQuery = searching ? foreignSearch.text.trim().toLowerCase() : "";
+    const suggestions = searching ? foreignSuggestions(card, foreignSearch.text) : [];
+    const highlighted = Math.min(foreignSearch.highlight, suggestions.length - 1);
+
+    return (
+      <article className="stop-card" id={`stop-${card.id}`}>
+        <div className="stop-index">{String(index + 1).padStart(2, "0")}</div>
+        <div className="stop-content">
+          {index === 0 && (
+            <div className="insert-above">
+              <button
+                className="secondary-button insert-button"
+                type="button"
+                disabled={
+                  Boolean(insertAfterId && insertAfterId !== INSERT_AT_START) ||
+                  cards.some(
+                    (currentCard) =>
+                      currentCard.itemLoading ||
+                      currentCard.settingLoading ||
+                      currentCard.blockerLoading,
+                  )
+                }
+                onClick={() => {
+                  setInsertAfterId((current) =>
+                    current === INSERT_AT_START ? "" : INSERT_AT_START,
+                  );
+                  setNewItemInput("");
+                }}
+              >
+                <FontAwesomeIcon icon={faPlus} />
+                Insert above
+              </button>
+              {insertAfterId === INSERT_AT_START &&
+                renderInsertForm("start", "New items before the first stop", -1)}
+            </div>
+          )}
+          <p className="stop-kicker">ITEM</p>
+          <label className="item-field-label" htmlFor={`item-${card.id}`}>
+            Item
+          </label>
+          <div className="item-row">
+            <input
+              autoComplete="off"
+              className="item-editor"
+              id={`item-${card.id}`}
+              value={card.item}
+              onChange={(event) => handleItemChange(card.id, event.target.value)}
+              disabled={card.itemLoading}
+              required
+            />
+            {llmAvailable && (
+              <button
+                className="secondary-button suggest-setting-button"
+                type="button"
+                title={
+                  card.notes?.trim()
+                    ? "Suggest an item from this stop's notes"
+                    : "Write notes for this stop first"
+                }
+                disabled={!card.notes?.trim() || card.itemLoading || layoutLoading}
+                onClick={() => handleSuggestItem(card)}
+              >
+                {card.itemLoading ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Suggesting…
+                  </>
+                ) : (
+                  <>
+                    <FontAwesomeIcon icon={faWandMagicSparkles} />
+                    Suggest Item
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+          {card.itemChoices?.length > 0 && (
+            <div className="item-choices" role="group" aria-label="Suggested items">
+              <span>Pick an item:</span>
+              {card.itemChoices.map((choice) => (
+                <button
+                  key={choice}
+                  className="item-choice"
+                  type="button"
+                  onClick={() => updateCard(card.id, { item: choice, itemChoices: [] })}
+                >
+                  {choice}
+                </button>
+              ))}
+              <button
+                className="map-cell-icon-button"
+                type="button"
+                aria-label="Dismiss suggested items"
+                title="Dismiss"
+                onClick={() => updateCard(card.id, { itemChoices: [] })}
+              >
+                <FontAwesomeIcon icon={faXmark} />
+              </button>
+            </div>
+          )}
+          {card.itemError && (
+            <p className="inline-error" role="alert">
+              {card.itemError}
+            </p>
+          )}
+
+          <div className="foreign-items">
+            {hasForeignItems(card) && (
+              <>
+                <p className="notes-label">
+                  Foreign items <span>Items from other stops</span>
+                </p>
+                <ol className="compound-parts" aria-label="Compound item order">
+                  {card.parts.map((part, partIndex) => {
+                    const own = part === OWN_ITEM;
+                    const foreign = own ? null : itemsById.get(part);
+                    const name = own
+                      ? card.item.trim() || "This stop's item"
+                      : foreign?.item.trim() || "Missing item";
+
+                    return (
+                      <li
+                        key={part}
+                        className={`compound-part${own ? " is-own" : ""}${!own && !foreign ? " is-missing" : ""}`}
+                      >
+                        <span className="compound-part-name">
+                          {name}
+                          <span className="compound-part-source">
+                            {own
+                              ? "this stop"
+                              : foreign
+                                ? itemSource(
+                                    foreign.questId,
+                                    foreign.questName,
+                                    foreign.cardId,
+                                  )
+                                : "removed from its quest"}
+                          </span>
+                        </span>
+                        <span className="compound-part-buttons">
+                          <button
+                            className="map-cell-icon-button"
+                            type="button"
+                            aria-label={`Move ${name} up`}
+                            title="Move up"
+                            disabled={partIndex === 0}
+                            onClick={() => handleMovePart(card.id, partIndex, -1)}
+                          >
+                            <FontAwesomeIcon icon={faArrowUp} />
+                          </button>
+                          <button
+                            className="map-cell-icon-button"
+                            type="button"
+                            aria-label={`Move ${name} down`}
+                            title="Move down"
+                            disabled={partIndex === card.parts.length - 1}
+                            onClick={() => handleMovePart(card.id, partIndex, 1)}
+                          >
+                            <FontAwesomeIcon icon={faArrowDown} />
+                          </button>
+                          {!own && (
+                            <button
+                              className="map-cell-icon-button"
+                              type="button"
+                              aria-label={`Remove ${name}`}
+                              title="Remove foreign item"
+                              onClick={() => handleRemoveForeignItem(card.id, part)}
+                            >
+                              <FontAwesomeIcon icon={faXmark} />
+                            </button>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p className="compound-preview">
+                  Compound item: <strong>{itemName || "—"}</strong>
+                </p>
+              </>
+            )}
+            {/* "+ Item" opens the search for an item from another stop, in any quest. */}
+            {!searching ? (
+              <button
+                className="secondary-button foreign-add-button"
+                type="button"
+                title="Add an item from another stop"
+                onClick={() =>
+                  setForeignSearch({ cardId: card.id, text: "", highlight: 0 })
+                }
+              >
+                <FontAwesomeIcon icon={faPlus} />
+                Item
+              </button>
+            ) : (
+            <input
+              autoComplete="off"
+              className="foreign-input"
+              id={`foreign-${card.id}`}
+              aria-label="Search items in other stops"
+              autoFocus
+              role="combobox"
+              aria-expanded={suggestions.length > 0}
+              aria-controls={`foreign-suggestions-${card.id}`}
+              aria-activedescendant={
+                suggestions.length > 0
+                  ? `foreign-suggestion-${card.id}-${highlighted}`
+                  : undefined
+              }
+              placeholder="Type an item or words from its notes, in any stop…"
+              value={foreignSearch.text}
+              onChange={(event) =>
+                setForeignSearch({
+                  cardId: card.id,
+                  text: event.target.value,
+                  highlight: 0,
+                })
+              }
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  if (suggestions.length > 0) {
+                    event.preventDefault();
+                    const step = event.key === "ArrowDown" ? 1 : -1;
+                    setForeignSearch((current) => ({
+                      ...current,
+                      highlight:
+                        (highlighted + step + suggestions.length) % suggestions.length,
+                    }));
+                  }
+                } else if (event.key === "Enter") {
+                  event.preventDefault();
+                  if (suggestions[highlighted]) {
+                    handleAddForeignItem(card, suggestions[highlighted]);
+                  }
+                } else if (event.key === "Escape") {
+                  closeForeignSearch();
+                }
+              }}
+              onBlur={closeForeignSearch}
+            />
+            )}
+            {searching && foreignSearch.text.trim() && (
+              <ul
+                className="foreign-suggestions"
+                id={`foreign-suggestions-${card.id}`}
+                role="listbox"
+                aria-label="Items from other stops"
+              >
+                {suggestions.length === 0 ? (
+                  <li className="foreign-suggestions-empty">
+                    No items in other stops match.
+                  </li>
+                ) : (
+                  suggestions.map((suggestion, suggestionIndex) => (
+                    <li
+                      key={suggestion.cardId}
+                      id={`foreign-suggestion-${card.id}-${suggestionIndex}`}
+                      role="option"
+                      aria-selected={suggestionIndex === highlighted}
+                      className={`foreign-suggestion${suggestionIndex === highlighted ? " is-highlighted" : ""}`}
+                      // Keep focus in the input so its blur doesn't close the list first.
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() =>
+                        setForeignSearch((current) => ({
+                          ...current,
+                          highlight: suggestionIndex,
+                        }))
+                      }
+                      onClick={() => handleAddForeignItem(card, suggestion)}
+                    >
+                      <span className="search-result-item">
+                        {highlight(suggestion.item, foreignQuery)}
+                      </span>
+                      <span className="search-result-setting">
+                        {" "}
+                        · {suggestion.source}
+                      </span>
+                      {suggestion.notes && (
+                        <span className="search-result-notes foreign-suggestion-notes">
+                          {highlight(
+                            notesSnippet(suggestion.notes, foreignQuery),
+                            foreignQuery,
+                          )}
+                        </span>
+                      )}
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+          </div>
+
+          <label className="setting-label" htmlFor={`setting-${card.id}`}>
+            Setting
+          </label>
+          <div className="setting-row">
+            <select
+              id={`setting-${card.id}`}
+              value={card.setting}
+              onChange={(event) =>
+                // Changing the setting keeps the blocker; regenerate or edit it if needed.
+                updateCard(card.id, { setting: event.target.value })
+              }
+              disabled={card.settingLoading || card.blockerLoading}
+            >
+              <option value="">
+                {card.settingLoading ? "Finding a setting…" : "Choose a setting"}
+              </option>
+              {settings.map((setting) => (
+                <option key={setting} value={setting}>
+                  {setting}
+                </option>
+              ))}
+            </select>
+            {llmAvailable && (
+              <button
+                className="secondary-button suggest-setting-button"
+                type="button"
+                disabled={
+                  !card.item.trim() ||
+                  !mapReady ||
+                  layoutLoading ||
+                  card.settingLoading ||
+                  card.blockerLoading
+                }
+                onClick={() => handleSuggestSetting(card)}
+              >
+                {card.settingLoading ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Suggesting…
+                  </>
+                ) : (
+                  <>
+                    <FontAwesomeIcon icon={faWandMagicSparkles} />
+                    Suggest setting
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {card.settingError && (
+            <p className="inline-error" role="alert">
+              {card.settingError}
+            </p>
+          )}
+
+          <div className="blocker-area">
+            <div className="blocker-actions">
+            {llmAvailable && (
+              <button
+                className="blocker-button"
+                type="button"
+                disabled={
+                  !card.setting ||
+                  !itemName ||
+                  !nextItemName ||
+                  card.blockerLoading ||
+                  layoutLoading ||
+                  Boolean(insertAfterId)
+                }
+                onClick={() => handleGenerateBlocker(card, nextCard)}
+              >
+                {card.blockerLoading ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Generating blocker…
+                  </>
+                ) : (
+                  <>
+                    <FontAwesomeIcon icon={faWandMagicSparkles} />
+                    {card.blocker ? "Regenerate blocker" : "Generate Blocker"}
+                  </>
+                )}
+              </button>
+            )}
+            {card.blockerUndo != null && !card.blockerLoading && (
+              <button
+                className="secondary-button blocker-undo-button"
+                type="button"
+                title={
+                  card.blockerUndo
+                    ? "Put back the blocker this one replaced"
+                    : "Remove the generated blocker"
+                }
+                onClick={() => handleUndoBlocker(card)}
+              >
+                <FontAwesomeIcon icon={faRotateLeft} />
+                Undo
+              </button>
+            )}
+            </div>
+            <div className="blocker-result">
+              <span>BLOCKER</span>
+              <AutoGrowTextarea
+                autoComplete="off"
+                className="blocker-editor"
+                aria-label={`Blocker for ${card.item || `stop ${index + 1}`}`}
+                value={card.blocker}
+                onChange={(event) => {
+                  updateCard(card.id, { blocker: event.target.value });
+                }}
+                placeholder={`What stands in the way of the ${itemName || "item"}, and how does the ${nextItemName || "next item"} clear it?`}
+                disabled={card.blockerLoading}
+                rows={3}
+              />
+              <small>
+                Cleared by next item: <strong>{nextItemName || "—"}</strong>
+              </small>
+            </div>
+            {card.blockerError && (
+              <p className="inline-error" role="alert">
+                {card.blockerError}
+              </p>
+            )}
+          </div>
+
+          <label className="notes-label" htmlFor={`notes-${card.id}`}>
+            Notes <span>Optional</span>
+          </label>
+          <textarea
+            autoComplete="off"
+            className="notes-editor"
+            id={`notes-${card.id}`}
+            value={card.notes || ""}
+            onChange={(event) => {
+              updateCard(card.id, { notes: event.target.value });
+            }}
+            rows={2}
+          />
+
+          <button
+            className="secondary-button insert-button"
+            type="button"
+            disabled={
+              !card.item.trim() ||
+              Boolean(insertAfterId && insertAfterId !== card.id) ||
+              cards.some(
+                (currentCard) =>
+                  currentCard.itemLoading ||
+                  currentCard.settingLoading ||
+                  currentCard.blockerLoading,
+              )
+            }
+            onClick={() => {
+              setInsertAfterId((current) =>
+                current === card.id ? "" : card.id,
+              );
+              setNewItemInput("");
+            }}
+          >
+            <FontAwesomeIcon icon={faPlus} />
+            Insert item after
+          </button>
+          {insertAfterId === card.id &&
+            renderInsertForm(card.id, `New items after ${card.item}`, index)}
+
+          <div className="stop-card-footer">
+            <button
+              className="delete-button"
+              type="button"
+              aria-label={`Delete stop ${index + 1}`}
+              disabled={busy}
+              onClick={() => handleDeleteStop(index)}
+            >
+              <FontAwesomeIcon icon={faTrashCan} />
+              Delete
+            </button>
+          </div>
+        </div>
+      </article>
+    );
   }
 
   return (
@@ -1223,51 +1746,27 @@ export default function QuestEditor({
             className="navigation-button"
             type="button"
             disabled={!activeStop}
+            aria-expanded={Boolean(inlineEditId)}
             onClick={handleEditActiveStop}
           >
-            <FontAwesomeIcon icon={faPen} />
-            Edit
+            <FontAwesomeIcon icon={inlineEditId ? faCheck : faPen} />
+            {inlineEditId ? "Done" : "Edit"}
           </button>
         </div>
+      </section>
+
+      {inlineEditId ? (
+        <section className="inline-stop-editor" aria-label="Edit current stop">
+          {renderStopCard(activeStopIndex)}
+        </section>
+      ) : (
+      <section className="current-stop-panel" aria-label="Current stop">
         {activeStop ? (
           <div className="active-stop-summary" aria-live="polite">
-            <div className="summary-main">
-              <div className="summary-details">
-                <span className="summary-position">
-                  STOP {String(activeStopIndex + 1).padStart(2, "0")} / {cards.length}
-                </span>
-                <div className="summary-fields">
-                  {/* A stop with foreign items shows its compound item in place of its own item. */}
-                  <div>
-                    <span>{hasForeignItems(activeStop) ? "Compound item" : "Item"}</span>
-                    <strong>{activeItemName || "Unnamed item"}</strong>
-                  </div>
-                  <div>
-                    <span>Setting</span>
-                    <strong>
-                      {activeStop.setting ||
-                        (activeStop.settingLoading
-                          ? "Finding setting…"
-                          : "Choose a setting")}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-              <div className="summary-aside">
-                {activeStop.blocker && (
-                  <div className="summary-blocker">
-                    <span>Blocker</span>
-                    <p>{activeStop.blocker}</p>
-                  </div>
-                )}
-                {activeStop.notes?.trim() && (
-                  <div className="summary-blocker summary-notes">
-                    <span>Notes</span>
-                    <p>{activeStop.notes.trim()}</p>
-                  </div>
-                )}
-              </div>
-            </div>
+            {renderStopSummary(
+              activeStop,
+              `STOP ${String(activeStopIndex + 1).padStart(2, "0")} / ${cards.length}`,
+            )}
           </div>
         ) : (
           <p className="navigation-empty">
@@ -1275,6 +1774,7 @@ export default function QuestEditor({
           </p>
         )}
       </section>
+      )}
 
       <section className="search-panel" aria-label="Search stops">
         <div className="route-search" role="search">
@@ -1388,13 +1888,6 @@ export default function QuestEditor({
             <div className="route-window-track" style={{ height: routeHeight }}>
             {renderedCards.map((index) => {
               const card = cards[index];
-              const nextCard = cards[(index + 1) % cards.length];
-              const itemName = compoundItem(card, itemsById);
-              const nextItemName = compoundItem(nextCard, itemsById);
-              const searching = foreignSearch.cardId === card.id;
-              const foreignQuery = searching ? foreignSearch.text.trim().toLowerCase() : "";
-              const suggestions = searching ? foreignSuggestions(card, foreignSearch.text) : [];
-              const highlighted = Math.min(foreignSearch.highlight, suggestions.length - 1);
 
               return (
                 <div
@@ -1404,470 +1897,17 @@ export default function QuestEditor({
                   ref={cardRef(card.id)}
                   style={{ top: cardOffsets[index] }}
                 >
-                <article className="stop-card" id={`stop-${card.id}`}>
-                  <button
-                    className="delete-stop-button"
-                    type="button"
-                    aria-label={`Delete stop ${index + 1}`}
-                    title="Delete stop"
-                    disabled={busy}
-                    onClick={() => handleDeleteStop(index)}
-                  >
-                    <FontAwesomeIcon icon={faXmark} />
-                  </button>
-                  <div className="stop-index">{String(index + 1).padStart(2, "0")}</div>
-                  <div className="stop-content">
-                    {index === 0 && (
-                      <div className="insert-above">
-                        <button
-                          className="secondary-button insert-button"
-                          type="button"
-                          disabled={
-                            Boolean(insertAfterId && insertAfterId !== INSERT_AT_START) ||
-                            cards.some(
-                              (currentCard) =>
-                                currentCard.itemLoading ||
-                                currentCard.settingLoading ||
-                                currentCard.blockerLoading,
-                            )
-                          }
-                          onClick={() => {
-                            setInsertAfterId((current) =>
-                              current === INSERT_AT_START ? "" : INSERT_AT_START,
-                            );
-                            setNewItemInput("");
-                          }}
-                        >
-                          <FontAwesomeIcon icon={faPlus} />
-                          Insert above
-                        </button>
-                        {insertAfterId === INSERT_AT_START &&
-                          renderInsertForm("start", "New items before the first stop", -1)}
-                      </div>
-                    )}
-                    <p className="stop-kicker">ITEM</p>
-                    <label className="item-field-label" htmlFor={`item-${card.id}`}>
-                      Item
-                    </label>
-                    <div className="item-row">
-                      <input
-                        autoComplete="off"
-                        className="item-editor"
-                        id={`item-${card.id}`}
-                        value={card.item}
-                        onChange={(event) => handleItemChange(card.id, event.target.value)}
-                        disabled={card.itemLoading}
-                        required
-                      />
-                      {llmAvailable && (
-                        <button
-                          className="secondary-button suggest-setting-button"
-                          type="button"
-                          title={
-                            card.notes?.trim()
-                              ? "Suggest an item from this stop's notes"
-                              : "Write notes for this stop first"
-                          }
-                          disabled={!card.notes?.trim() || card.itemLoading || layoutLoading}
-                          onClick={() => handleSuggestItem(card)}
-                        >
-                          {card.itemLoading ? (
-                            <>
-                              <span className="spinner" aria-hidden="true" />
-                              Suggesting…
-                            </>
-                          ) : (
-                            <>
-                              <FontAwesomeIcon icon={faWandMagicSparkles} />
-                              Suggest Item
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                    {card.itemChoices?.length > 0 && (
-                      <div className="item-choices" role="group" aria-label="Suggested items">
-                        <span>Pick an item:</span>
-                        {card.itemChoices.map((choice) => (
-                          <button
-                            key={choice}
-                            className="item-choice"
-                            type="button"
-                            onClick={() => updateCard(card.id, { item: choice, itemChoices: [] })}
-                          >
-                            {choice}
-                          </button>
-                        ))}
-                        <button
-                          className="map-cell-icon-button"
-                          type="button"
-                          aria-label="Dismiss suggested items"
-                          title="Dismiss"
-                          onClick={() => updateCard(card.id, { itemChoices: [] })}
-                        >
-                          <FontAwesomeIcon icon={faXmark} />
-                        </button>
-                      </div>
-                    )}
-                    {card.itemError && (
-                      <p className="inline-error" role="alert">
-                        {card.itemError}
-                      </p>
-                    )}
-
-                    <div className="foreign-items">
-                      {hasForeignItems(card) && (
-                        <>
-                          <p className="notes-label">
-                            Foreign items <span>Items from other stops</span>
-                          </p>
-                          <ol className="compound-parts" aria-label="Compound item order">
-                            {card.parts.map((part, partIndex) => {
-                              const own = part === OWN_ITEM;
-                              const foreign = own ? null : itemsById.get(part);
-                              const name = own
-                                ? card.item.trim() || "This stop's item"
-                                : foreign?.item.trim() || "Missing item";
-
-                              return (
-                                <li
-                                  key={part}
-                                  className={`compound-part${own ? " is-own" : ""}${!own && !foreign ? " is-missing" : ""}`}
-                                >
-                                  <span className="compound-part-name">
-                                    {name}
-                                    <span className="compound-part-source">
-                                      {own
-                                        ? "this stop"
-                                        : foreign
-                                          ? itemSource(
-                                              foreign.questId,
-                                              foreign.questName,
-                                              foreign.cardId,
-                                            )
-                                          : "removed from its quest"}
-                                    </span>
-                                  </span>
-                                  <span className="compound-part-buttons">
-                                    <button
-                                      className="map-cell-icon-button"
-                                      type="button"
-                                      aria-label={`Move ${name} up`}
-                                      title="Move up"
-                                      disabled={partIndex === 0}
-                                      onClick={() => handleMovePart(card.id, partIndex, -1)}
-                                    >
-                                      <FontAwesomeIcon icon={faArrowUp} />
-                                    </button>
-                                    <button
-                                      className="map-cell-icon-button"
-                                      type="button"
-                                      aria-label={`Move ${name} down`}
-                                      title="Move down"
-                                      disabled={partIndex === card.parts.length - 1}
-                                      onClick={() => handleMovePart(card.id, partIndex, 1)}
-                                    >
-                                      <FontAwesomeIcon icon={faArrowDown} />
-                                    </button>
-                                    {!own && (
-                                      <button
-                                        className="map-cell-icon-button"
-                                        type="button"
-                                        aria-label={`Remove ${name}`}
-                                        title="Remove foreign item"
-                                        onClick={() => handleRemoveForeignItem(card.id, part)}
-                                      >
-                                        <FontAwesomeIcon icon={faXmark} />
-                                      </button>
-                                    )}
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ol>
-                          <p className="compound-preview">
-                            Compound item: <strong>{itemName || "—"}</strong>
-                          </p>
-                        </>
-                      )}
-                      {/* "+ Item" opens the search for an item from another stop, in any quest. */}
-                      {!searching ? (
-                        <button
-                          className="secondary-button foreign-add-button"
-                          type="button"
-                          title="Add an item from another stop"
-                          onClick={() =>
-                            setForeignSearch({ cardId: card.id, text: "", highlight: 0 })
-                          }
-                        >
-                          <FontAwesomeIcon icon={faPlus} />
-                          Item
-                        </button>
-                      ) : (
-                      <input
-                        autoComplete="off"
-                        className="foreign-input"
-                        id={`foreign-${card.id}`}
-                        aria-label="Search items in other stops"
-                        autoFocus
-                        role="combobox"
-                        aria-expanded={suggestions.length > 0}
-                        aria-controls={`foreign-suggestions-${card.id}`}
-                        aria-activedescendant={
-                          suggestions.length > 0
-                            ? `foreign-suggestion-${card.id}-${highlighted}`
-                            : undefined
-                        }
-                        placeholder="Type an item or words from its notes, in any stop…"
-                        value={foreignSearch.text}
-                        onChange={(event) =>
-                          setForeignSearch({
-                            cardId: card.id,
-                            text: event.target.value,
-                            highlight: 0,
-                          })
-                        }
-                        onKeyDown={(event) => {
-                          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                            if (suggestions.length > 0) {
-                              event.preventDefault();
-                              const step = event.key === "ArrowDown" ? 1 : -1;
-                              setForeignSearch((current) => ({
-                                ...current,
-                                highlight:
-                                  (highlighted + step + suggestions.length) % suggestions.length,
-                              }));
-                            }
-                          } else if (event.key === "Enter") {
-                            event.preventDefault();
-                            if (suggestions[highlighted]) {
-                              handleAddForeignItem(card, suggestions[highlighted]);
-                            }
-                          } else if (event.key === "Escape") {
-                            closeForeignSearch();
-                          }
-                        }}
-                        onBlur={closeForeignSearch}
-                      />
-                      )}
-                      {searching && foreignSearch.text.trim() && (
-                        <ul
-                          className="foreign-suggestions"
-                          id={`foreign-suggestions-${card.id}`}
-                          role="listbox"
-                          aria-label="Items from other stops"
-                        >
-                          {suggestions.length === 0 ? (
-                            <li className="foreign-suggestions-empty">
-                              No items in other stops match.
-                            </li>
-                          ) : (
-                            suggestions.map((suggestion, suggestionIndex) => (
-                              <li
-                                key={suggestion.cardId}
-                                id={`foreign-suggestion-${card.id}-${suggestionIndex}`}
-                                role="option"
-                                aria-selected={suggestionIndex === highlighted}
-                                className={`foreign-suggestion${suggestionIndex === highlighted ? " is-highlighted" : ""}`}
-                                // Keep focus in the input so its blur doesn't close the list first.
-                                onMouseDown={(event) => event.preventDefault()}
-                                onMouseEnter={() =>
-                                  setForeignSearch((current) => ({
-                                    ...current,
-                                    highlight: suggestionIndex,
-                                  }))
-                                }
-                                onClick={() => handleAddForeignItem(card, suggestion)}
-                              >
-                                <span className="search-result-item">
-                                  {highlight(suggestion.item, foreignQuery)}
-                                </span>
-                                <span className="search-result-setting">
-                                  {" "}
-                                  · {suggestion.source}
-                                </span>
-                                {suggestion.notes && (
-                                  <span className="search-result-notes foreign-suggestion-notes">
-                                    {highlight(
-                                      notesSnippet(suggestion.notes, foreignQuery),
-                                      foreignQuery,
-                                    )}
-                                  </span>
-                                )}
-                              </li>
-                            ))
-                          )}
-                        </ul>
-                      )}
-                    </div>
-
-                    <label className="setting-label" htmlFor={`setting-${card.id}`}>
-                      Setting
-                    </label>
-                    <div className="setting-row">
-                      <select
-                        id={`setting-${card.id}`}
-                        value={card.setting}
-                        onChange={(event) =>
-                          // Changing the setting keeps the blocker; regenerate or edit it if needed.
-                          updateCard(card.id, { setting: event.target.value })
-                        }
-                        disabled={card.settingLoading || card.blockerLoading}
-                      >
-                        <option value="">
-                          {card.settingLoading ? "Finding a setting…" : "Choose a setting"}
-                        </option>
-                        {settings.map((setting) => (
-                          <option key={setting} value={setting}>
-                            {setting}
-                          </option>
-                        ))}
-                      </select>
-                      {llmAvailable && (
-                        <button
-                          className="secondary-button suggest-setting-button"
-                          type="button"
-                          disabled={
-                            !card.item.trim() ||
-                            !mapReady ||
-                            layoutLoading ||
-                            card.settingLoading ||
-                            card.blockerLoading
-                          }
-                          onClick={() => handleSuggestSetting(card)}
-                        >
-                          {card.settingLoading ? (
-                            <>
-                              <span className="spinner" aria-hidden="true" />
-                              Suggesting…
-                            </>
-                          ) : (
-                            <>
-                              <FontAwesomeIcon icon={faWandMagicSparkles} />
-                              Suggest setting
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-
-                    {card.settingError && (
-                      <p className="inline-error" role="alert">
-                        {card.settingError}
-                      </p>
-                    )}
-
-                    <div className="blocker-area">
-                      <div className="blocker-actions">
-                      {llmAvailable && (
-                        <button
-                          className="blocker-button"
-                          type="button"
-                          disabled={
-                            !card.setting ||
-                            !itemName ||
-                            !nextItemName ||
-                            card.blockerLoading ||
-                            layoutLoading ||
-                            Boolean(insertAfterId)
-                          }
-                          onClick={() => handleGenerateBlocker(card, nextCard)}
-                        >
-                          {card.blockerLoading ? (
-                            <>
-                              <span className="spinner" aria-hidden="true" />
-                              Generating blocker…
-                            </>
-                          ) : (
-                            <>
-                              <FontAwesomeIcon icon={faWandMagicSparkles} />
-                              {card.blocker ? "Regenerate blocker" : "Generate Blocker"}
-                            </>
-                          )}
-                        </button>
-                      )}
-                      {card.blockerUndo != null && !card.blockerLoading && (
-                        <button
-                          className="secondary-button blocker-undo-button"
-                          type="button"
-                          title={
-                            card.blockerUndo
-                              ? "Put back the blocker this one replaced"
-                              : "Remove the generated blocker"
-                          }
-                          onClick={() => handleUndoBlocker(card)}
-                        >
-                          <FontAwesomeIcon icon={faRotateLeft} />
-                          Undo
-                        </button>
-                      )}
-                      </div>
-                      <div className="blocker-result">
-                        <span>BLOCKER</span>
-                        <AutoGrowTextarea
-                          autoComplete="off"
-                          className="blocker-editor"
-                          aria-label={`Blocker for ${card.item || `stop ${index + 1}`}`}
-                          value={card.blocker}
-                          onChange={(event) => {
-                            updateCard(card.id, { blocker: event.target.value });
-                          }}
-                          placeholder={`What stands in the way of the ${itemName || "item"}, and how does the ${nextItemName || "next item"} clear it?`}
-                          disabled={card.blockerLoading}
-                          rows={3}
-                        />
-                        <small>
-                          Cleared by next item: <strong>{nextItemName || "—"}</strong>
-                        </small>
-                      </div>
-                      {card.blockerError && (
-                        <p className="inline-error" role="alert">
-                          {card.blockerError}
-                        </p>
-                      )}
-                    </div>
-
-                    <label className="notes-label" htmlFor={`notes-${card.id}`}>
-                      Notes <span>Optional</span>
-                    </label>
-                    <textarea
-                      autoComplete="off"
-                      className="notes-editor"
-                      id={`notes-${card.id}`}
-                      value={card.notes || ""}
-                      onChange={(event) => {
-                        updateCard(card.id, { notes: event.target.value });
-                      }}
-                      rows={2}
-                    />
-
+                  {/* Read-only; clicking a row makes it the navigator's stop (and the editor's). */}
+                  <div className={`route-stop${index === activeStopIndex ? " is-active" : ""}`}>
                     <button
-                      className="secondary-button insert-button"
+                      className="route-stop-select"
                       type="button"
-                      disabled={
-                        !card.item.trim() ||
-                        Boolean(insertAfterId && insertAfterId !== card.id) ||
-                        cards.some(
-                          (currentCard) =>
-                            currentCard.itemLoading ||
-                            currentCard.settingLoading ||
-                            currentCard.blockerLoading,
-                        )
-                      }
-                      onClick={() => {
-                        setInsertAfterId((current) =>
-                          current === card.id ? "" : card.id,
-                        );
-                        setNewItemInput("");
-                      }}
-                    >
-                      <FontAwesomeIcon icon={faPlus} />
-                      Insert item after
-                    </button>
-                    {insertAfterId === card.id &&
-                      renderInsertForm(card.id, `New items after ${card.item}`, index)}
+                      aria-label={`Go to stop ${index + 1}: ${compoundItem(card, itemsById) || "Unnamed item"}`}
+                      aria-current={index === activeStopIndex ? "true" : undefined}
+                      onClick={() => goToStop(index)}
+                    />
+                    {renderStopSummary(card, `STOP ${String(index + 1).padStart(2, "0")}`)}
                   </div>
-                </article>
                 </div>
               );
             })}
