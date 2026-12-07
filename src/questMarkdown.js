@@ -130,7 +130,9 @@ function parseRoute(lines, settings) {
   const cell = (cells, name) => (columns[name] >= 0 ? cells[columns[name]] || "" : "");
 
   const stops = rows
-    .filter((cells) => /^\d+$/.test(cell(cells, "stop")) && cell(cells, "item").length > 0)
+    // Every numbered row is a stop, even with an empty item, so reloading never drops a stop
+    // (or its blocker) whose item was being retyped.
+    .filter((cells) => /^\d+$/.test(cell(cells, "stop")))
     .map((cells) => ({
       order: Number(cell(cells, "stop")),
       item: unescapeMarkdownCell(cell(cells, "item")),

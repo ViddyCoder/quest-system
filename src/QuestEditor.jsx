@@ -279,16 +279,9 @@ export default function QuestEditor({
     const deletedId = cards[index].id;
     let remainingCards = cards.filter((_, cardIndex) => cardIndex !== index);
 
+    // Other stops keep their blockers as written, including the one before the deleted stop.
     if (remainingCards.length === 0) {
       remainingCards = toCards([]);
-    } else {
-      // The previous stop's blocker was cleared by the deleted item, so it no longer applies.
-      const previousIndex = (index - 1 + remainingCards.length) % remainingCards.length;
-      remainingCards[previousIndex] = {
-        ...remainingCards[previousIndex],
-        blocker: "",
-        blockerError: "",
-      };
     }
 
     setCards(remainingCards);
@@ -499,8 +492,10 @@ export default function QuestEditor({
     );
   }
 
+  // The current blocker stays in place while generating; it is replaced only by a new one,
+  // and kept if the request fails.
   async function handleGenerateBlocker(card, nextCard) {
-    updateCard(card.id, { blockerLoading: true, blockerError: "", blocker: "" });
+    updateCard(card.id, { blockerLoading: true, blockerError: "" });
 
     try {
       // Stops with foreign items are sent as compound items.
