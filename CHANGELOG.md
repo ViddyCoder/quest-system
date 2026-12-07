@@ -7,6 +7,21 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.1.0] - 2026-12-07
+
+### Changed
+
+- Overhauled the UI:
+  - Navigation buttons and the current stop's details are now separate cards.
+  - Edit in the route navigator opens the current stop's editing card directly under the
+    navigation buttons, instead of scrolling down to it. The button becomes Done while it is open,
+    and the editor follows the navigator to other stops.
+  - The route list shows compact, read-only stops laid out like the current stop card. Clicking
+    one selects it in the navigator (and the editor, if open). All editing happens in the editor.
+  - Deleting a stop uses a Delete button at the bottom of its editing card, replacing the × in
+    the corner.
+- Foreign items can now come from other stops in the same quest, not only from other quests.
+
 ## [1.0.5] - 2026-12-07
 
 ### Added
