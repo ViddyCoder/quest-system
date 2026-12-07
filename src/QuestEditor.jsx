@@ -22,6 +22,7 @@ import { LLM_ENABLED } from "./features";
 import { getClaudeModel, subscribeClaude } from "./llm/claude";
 import { requestTask } from "./llm/requestTask";
 import { OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
+import { compoundItem, flattenCards, flattenLinksTo, indexItemsById } from "./foreignItems";
 
 const SNIPPET_RADIUS = 40;
 const MAX_FOREIGN_SUGGESTIONS = 8;
@@ -106,33 +107,6 @@ export function toCards(stops) {
       itemId: stop.itemId || "",
     };
   });
-}
-
-// itemId -> { item, questId, questName, cardId } for every stop item that has an id.
-function indexItemsById(quests) {
-  const byId = new Map();
-  for (const quest of quests) {
-    for (const card of quest.cards) {
-      if (card.itemId && !byId.has(card.itemId)) {
-        byId.set(card.itemId, {
-          item: card.item,
-          questId: quest.id,
-          questName: quest.name,
-          cardId: card.id,
-        });
-      }
-    }
-  }
-  return byId;
-}
-
-/** The stop's own item and its foreign items, in order, joined by spaces. */
-function compoundItem(card, itemsById) {
-  return card.parts
-    .map((part) => (part === OWN_ITEM ? card.item : itemsById.get(part)?.item || ""))
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .join(" ");
 }
 
 // Moves stops from an old map onto a new one by grid position: a stop in the old map's
@@ -339,27 +313,30 @@ export default function QuestEditor({
   }
 
   function handleDeleteStop(index) {
-    const { id: stopId, itemId } = cards[index];
-    const linkedFrom = itemId
-      ? allQuests.reduce(
-          (count, otherQuest) =>
-            count +
-            otherQuest.cards.filter(
-              (card) => card.id !== stopId && card.parts.includes(itemId),
-            ).length,
-          0,
-        )
-      : 0;
+    const deletedId = cards[index].id;
+    // Stops that link this stop's item keep their compound name as their own item.
+    const flattened = flattenLinksTo(allQuests, (_, card) => card.id === deletedId);
     const message =
-      linkedFrom > 0
-        ? `Delete this stop? ${linkedFrom} other ${linkedFrom === 1 ? "stop uses" : "stops use"} its item as a foreign item.`
+      flattened.size > 0
+        ? `Delete this stop? ${flattened.size} other ${flattened.size === 1 ? "stop uses" : "stops use"} its item as a foreign item. ${flattened.size === 1 ? "It keeps its" : "They keep their"} compound name as ${flattened.size === 1 ? "its" : "their"} own item, without foreign items.`
         : "Delete this stop?";
     if (!window.confirm(message)) {
       return;
     }
 
-    const deletedId = cards[index].id;
-    let remainingCards = cards.filter((_, cardIndex) => cardIndex !== index);
+    for (const otherQuest of allQuests) {
+      if (otherQuest.id !== questId && otherQuest.cards.some((card) => flattened.has(card.id))) {
+        updateQuest(otherQuest.id, (current) => ({
+          ...current,
+          cards: flattenCards(current.cards, flattened),
+        }));
+      }
+    }
+
+    let remainingCards = flattenCards(
+      cards.filter((_, cardIndex) => cardIndex !== index),
+      flattened,
+    );
 
     // Other stops keep their blockers as written, including the one before the deleted stop.
     if (remainingCards.length === 0) {

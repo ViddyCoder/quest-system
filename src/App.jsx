@@ -42,6 +42,7 @@ import {
   writeFile,
 } from "./fileSync";
 import QuestEditor, { toCards } from "./QuestEditor";
+import { flattenCards, flattenLinksTo } from "./foreignItems";
 import {
   connectClaude,
   disconnectClaude,
@@ -453,12 +454,24 @@ export default function App() {
   }
 
   function handleDeleteQuest(quest) {
-    if (quests.length < 2 || !window.confirm("Delete this quest?")) {
+    if (quests.length < 2) {
+      return;
+    }
+    // Stops in other quests that link this quest's items keep their compound name as their
+    // own item.
+    const flattened = flattenLinksTo(quests, (current) => current.id === quest.id);
+    const message =
+      flattened.size > 0
+        ? `Delete this quest? ${flattened.size} ${flattened.size === 1 ? "stop in another quest uses" : "stops in other quests use"} its items as foreign items. ${flattened.size === 1 ? "It keeps its" : "They keep their"} compound name as ${flattened.size === 1 ? "its" : "their"} own item, without foreign items.`
+        : "Delete this quest?";
+    if (!window.confirm(message)) {
       return;
     }
 
     const index = quests.findIndex((current) => current.id === quest.id);
-    const remaining = quests.filter((current) => current.id !== quest.id);
+    const remaining = quests
+      .filter((current) => current.id !== quest.id)
+      .map((current) => ({ ...current, cards: flattenCards(current.cards, flattened) }));
     setQuests(remaining);
     setActiveQuestId(remaining[Math.min(index, remaining.length - 1)].id);
   }
