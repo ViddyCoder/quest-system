@@ -42,17 +42,18 @@ async function withStore(mode, action) {
   }
 }
 
-export async function loadSavedHandle() {
+// File handles remembered between visits, by name: the synced quest file and the api.key file.
+export async function loadStoredHandle(key) {
   try {
-    return (await withStore("readonly", (store) => store.get(HANDLE_KEY))) || null;
+    return (await withStore("readonly", (store) => store.get(key))) || null;
   } catch {
     return null;
   }
 }
 
-export async function saveHandle(handle) {
+export async function storeHandle(key, handle) {
   try {
-    await withStore("readwrite", (store) => store.put(handle, HANDLE_KEY));
+    await withStore("readwrite", (store) => store.put(handle, key));
     return true;
   } catch {
     // Some browsers cannot store file handles; the file then has to be picked each visit.
@@ -60,12 +61,24 @@ export async function saveHandle(handle) {
   }
 }
 
-export async function forgetHandle() {
+export async function deleteStoredHandle(key) {
   try {
-    await withStore("readwrite", (store) => store.delete(HANDLE_KEY));
+    await withStore("readwrite", (store) => store.delete(key));
   } catch {
     // Nothing stored.
   }
+}
+
+export function loadSavedHandle() {
+  return loadStoredHandle(HANDLE_KEY);
+}
+
+export function saveHandle(handle) {
+  return storeHandle(HANDLE_KEY, handle);
+}
+
+export async function forgetHandle() {
+  await deleteStoredHandle(HANDLE_KEY);
   setSyncedHash(null);
 }
 
@@ -78,9 +91,18 @@ export async function pickNewFile() {
   return window.showSaveFilePicker({ suggestedName: "quest.md", types: FILE_TYPES });
 }
 
+// Picks the api.key file. Any file can still be chosen from the picker's "All files" option.
+export async function pickKeyFile() {
+  const [handle] = await window.showOpenFilePicker({
+    types: [{ description: "API key file", accept: { "application/json": [".key", ".json"] } }],
+    multiple: false,
+  });
+  return handle;
+}
+
 // "granted", "prompt" or "denied". Asking (request) needs a click or tap.
-export async function checkPermission(handle, { request = false } = {}) {
-  const options = { mode: "readwrite" };
+export async function checkPermission(handle, { request = false, mode = "readwrite" } = {}) {
+  const options = { mode };
   if ((await handle.queryPermission?.(options)) === "granted") {
     return "granted";
   }

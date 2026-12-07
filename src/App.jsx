@@ -24,6 +24,10 @@ import {
 } from "./questMarkdown";
 import {
   FILE_SYNC_SUPPORTED,
+  deleteStoredHandle,
+  loadStoredHandle,
+  pickKeyFile,
+  storeHandle,
   NEW_FILE_SUPPORTED,
   checkPermission,
   forgetHandle,
@@ -46,6 +50,8 @@ import {
 } from "./llm/claude";
 
 const STORAGE_KEY = "quest-system:quest";
+// Where the remembered api.key file handle is stored (see fileSync.js); never the key itself.
+const CLAUDE_KEY_HANDLE = "claude-key";
 const SYNC_DELAY_MS = 1200; // wait this long after the last edit before saving to the synced file
 // Quest ids are regenerated on every load, so the open tab is remembered by its (unique) name.
 const ACTIVE_QUEST_KEY = "quest-system:active-quest";
@@ -163,6 +169,8 @@ export default function App() {
   const claudeModel = useSyncExternalStore(subscribeClaude, getClaudeModel);
   const [claudeConnecting, setClaudeConnecting] = useState(false);
   const [claudeError, setClaudeError] = useState("");
+  // The api.key file remembered from an earlier visit (where the browser can remember files).
+  const [savedKeyHandle, setSavedKeyHandle] = useState(null);
   const [syncHandle, setSyncHandle] = useState(null);
   // kind: idle | synced | loaded | waiting | needs-permission | conflict | error
   const [syncStatus, setSyncStatus] = useState({ kind: "idle", text: "" });
@@ -519,24 +527,100 @@ export default function App() {
     }
   }
 
-  // Reads the picked api.key file and connects to Claude with it.
-  async function handleClaudeKeyFile(event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) {
-      return;
-    }
-
+  async function connectClaudeWith(readKeyText) {
     setClaudeError("");
     setClaudeConnecting(true);
     try {
-      await connectClaude(await file.text());
+      await connectClaude(await readKeyText());
     } catch (error) {
       setClaudeError(error.message);
     } finally {
       setClaudeConnecting(false);
     }
   }
+
+  // Reads api.key through its remembered handle and connects. Without permission (and with
+  // request false) it only remembers the handle, so the Reconnect button can ask for it.
+  async function connectClaudeFromHandle(handle, { request }) {
+    setSavedKeyHandle(handle);
+    let permission;
+    try {
+      permission = await checkPermission(handle, { request, mode: "read" });
+    } catch {
+      permission = "prompt";
+    }
+    if (permission !== "granted") {
+      if (request) {
+        setClaudeError(`Allow access to ${handle.name} to connect Claude.`);
+      }
+      return;
+    }
+
+    await connectClaudeWith(async () => {
+      try {
+        return await readFile(handle);
+      } catch (error) {
+        if (error.name === "NotFoundError") {
+          await deleteStoredHandle(CLAUDE_KEY_HANDLE);
+          setSavedKeyHandle(null);
+          throw new Error(`${handle.name} was moved or deleted. Choose it again.`);
+        }
+        throw error;
+      }
+    });
+  }
+
+  // Asks for the api.key file, remembers where it is when the browser allows, and connects.
+  async function handleConnectClaude() {
+    if (!FILE_SYNC_SUPPORTED) {
+      claudeKeyInputRef.current?.click();
+      return;
+    }
+
+    let handle;
+    try {
+      handle = await pickKeyFile();
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        setClaudeError(`Could not open the file: ${error.message}`);
+      }
+      return;
+    }
+    await storeHandle(CLAUDE_KEY_HANDLE, handle);
+    await connectClaudeFromHandle(handle, { request: true });
+  }
+
+  // Fallback for browsers that can't remember files: the picked file is read once.
+  function handleClaudeKeyFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) {
+      connectClaudeWith(() => file.text());
+    }
+  }
+
+  async function handleDisconnectClaude() {
+    disconnectClaude();
+    await deleteStoredHandle(CLAUDE_KEY_HANDLE);
+    setSavedKeyHandle(null);
+    setClaudeError("");
+  }
+
+  // Reconnect with the api.key remembered from the last visit, if access is still allowed.
+  const claudeAutoConnectRef = useRef(false);
+  useEffect(() => {
+    // Once per page load (StrictMode runs effects twice in development).
+    if (!FILE_SYNC_SUPPORTED || claudeAutoConnectRef.current) {
+      return;
+    }
+    claudeAutoConnectRef.current = true;
+    loadStoredHandle(CLAUDE_KEY_HANDLE).then((handle) => {
+      if (handle && !getClaudeModel()) {
+        connectClaudeFromHandle(handle, { request: false });
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fileControls = (
     <>
@@ -666,7 +750,7 @@ export default function App() {
               className="secondary-button load-button"
               type="button"
               disabled={anyBusy}
-              onClick={disconnectClaude}
+              onClick={handleDisconnectClaude}
             >
               <FontAwesomeIcon icon={faPlugCircleXmark} />
               Disconnect Claude
@@ -674,22 +758,44 @@ export default function App() {
           </>
         ) : (
           <>
+            {savedKeyHandle && (
+              <button
+                className="secondary-button load-button"
+                type="button"
+                disabled={claudeConnecting || anyBusy}
+                onClick={() => connectClaudeFromHandle(savedKeyHandle, { request: true })}
+              >
+                {claudeConnecting ? (
+                  <span className="spinner" aria-hidden="true" />
+                ) : (
+                  <FontAwesomeIcon icon={faRotate} />
+                )}
+                {claudeConnecting ? "Connecting…" : "Reconnect Claude"}
+              </button>
+            )}
             <button
               className="secondary-button load-button"
               type="button"
               disabled={claudeConnecting || anyBusy}
-              onClick={() => claudeKeyInputRef.current?.click()}
+              onClick={handleConnectClaude}
             >
-              {claudeConnecting ? (
+              {claudeConnecting && !savedKeyHandle ? (
                 <span className="spinner" aria-hidden="true" />
               ) : (
                 <FontAwesomeIcon icon={faPlug} />
               )}
-              {claudeConnecting ? "Connecting…" : "Connect Claude"}
+              {claudeConnecting && !savedKeyHandle
+                ? "Connecting…"
+                : savedKeyHandle
+                  ? "Choose another key file…"
+                  : "Connect Claude"}
             </button>
             <span>
-              Pick your api.key file to send suggestions and blockers to Claude instead of the
-              local model. The key stays in this tab and is forgotten on reload.
+              {savedKeyHandle
+                ? `Uses ${savedKeyHandle.name} from your last visit; the browser asks once to allow reading it.`
+                : FILE_SYNC_SUPPORTED
+                  ? "Pick your api.key file to send suggestions and blockers to Claude instead of the local model. Its location is remembered for next time; the key itself is not stored."
+                  : "Pick your api.key file to send suggestions and blockers to Claude instead of the local model. The key stays in this tab and is forgotten on reload."}
             </span>
           </>
         )}
