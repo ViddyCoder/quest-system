@@ -178,7 +178,7 @@ const TASKS = {
       !item || !nextItem || !setting ? "Current item, next item, and setting are required" : "",
     request: ({ item, nextItem, setting }) => ({
       system:
-        "For the given current item and next item and setting, construct a situation in present tense where the next item is needed to get the current item in that setting. " +
+        "For the given current item and next item and setting, construct a situation in present tense addressed to the second person, where the next item is needed to get the current item in that setting. " +
         "The situation must be at most two sentences and under 30 words in total. " +
         "Reply with only that situation as plain text: no title, no preamble, no explanation and no formatting.",
       user: `Current item: ${item}\nNext item: ${nextItem}\nSetting: ${setting}`,
