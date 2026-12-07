@@ -5,6 +5,7 @@ import {
   faArrowDown,
   faArrowUp,
   faBackwardFast,
+  faForwardFast,
   faCheck,
   faCopy,
   faChevronLeft,
@@ -1082,6 +1083,15 @@ export default function QuestEditor({
           >
             Next
             <FontAwesomeIcon icon={faChevronRight} />
+          </button>
+          <button
+            className="navigation-button"
+            type="button"
+            disabled={!activeStop || activeStopIndex === cards.length - 1}
+            onClick={() => goToStop(cards.length - 1)}
+          >
+            Last
+            <FontAwesomeIcon icon={faForwardFast} />
           </button>
           <button
             className="navigation-button"

@@ -521,6 +521,7 @@ h1 {
 
 .route-navigation-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
 }
 
