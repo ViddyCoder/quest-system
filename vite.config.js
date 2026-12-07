@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
 import { TASK_NAMES, TaskError, runTask } from "./src/llm/tasks.js";
 
 // The app version comes from package.json; bump it there (npm version <x.y.z>).
@@ -66,6 +67,34 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      // Installable app with offline support. The service worker precaches the built app; a new
+      // deploy is downloaded in the background and applied when the user accepts the update
+      // prompt (see src/AppFooter.jsx). It only runs in builds, not under `npm run dev`.
+      VitePWA({
+        registerType: "prompt",
+        injectRegister: false,
+        // The icons are already precached by globPatterns below.
+        includeManifestIcons: false,
+        manifest: {
+          name: "Quest Maker",
+          short_name: "Quest Maker",
+          description: "Plan quests: a map of settings and a route of items and blockers.",
+          display: "standalone",
+          theme_color: "#526844",
+          background_color: "#f0f1eb",
+          // Relative to the manifest, so they work under the GitHub Pages base path.
+          icons: [
+            { src: "icons/quest-icon-192.png", sizes: "192x192", type: "image/png" },
+            { src: "icons/quest-icon-256.png", sizes: "256x256", type: "image/png" },
+            { src: "icons/quest-icon-512.png", sizes: "512x512", type: "image/png" },
+          ],
+        },
+        workbox: {
+          globPatterns: ["**/*.{js,css,html,png,svg,ico}"],
+          // Never answer the dev server's LLM routes with the cached app page.
+          navigateFallbackDenylist: [/\/api\//],
+        },
+      }),
       {
         name: "bionic-quest-api",
         configureServer(server) {

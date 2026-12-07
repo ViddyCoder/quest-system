@@ -45,11 +45,74 @@ button:disabled {
 }
 
 .app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
   width: min(940px, 100%);
   margin: 40px auto 0;
   color: #6b736b;
   font-size: 0.8rem;
-  text-align: center;
+}
+
+.app-footer-button {
+  padding: 2px 8px;
+  border: 1px solid #cbd2c2;
+  border-radius: 6px;
+  color: #526844;
+  background: transparent;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.app-footer-button:hover:not(:disabled) {
+  background: #f3f6ef;
+}
+
+.app-footer-button:disabled {
+  cursor: default;
+}
+
+/* Update and offline prompts from the service worker (src/AppFooter.jsx). */
+.app-toast {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 12px 10px 16px;
+  border-radius: 12px;
+  color: white;
+  background: #34402c;
+  box-shadow: 0 12px 32px rgba(49, 58, 40, 0.25);
+  font-size: 0.85rem;
+  transform: translateX(-50%);
+}
+
+.app-toast button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.app-toast-primary {
+  border: 1px solid #c9dbb5;
+  color: #34402c;
+  background: #e4efd6;
+}
+
+.app-toast-secondary {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: white;
+  background: transparent;
 }
 
 .page-header {
