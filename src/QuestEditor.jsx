@@ -1062,7 +1062,7 @@ export default function QuestEditor({
             onClick={() => goToStop(0)}
           >
             <FontAwesomeIcon icon={faBackwardFast} />
-            Rewind
+            First
           </button>
           <button
             className="navigation-button"

@@ -857,9 +857,12 @@ h1 {
   letter-spacing: 0.12em;
 }
 
+/* The item label and field match the Foreign items label (.notes-label) and field (.foreign-input). */
 .item-field-label {
-  display: block;
-  margin-bottom: 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0 0 6px;
   color: #414a3b;
   font-size: 0.76rem;
   font-weight: 800;
@@ -868,21 +871,18 @@ h1 {
 .item-editor {
   display: block;
   width: min(100%, 480px);
-  min-height: 42px;
   margin-bottom: 15px;
-  padding: 2px 0 7px;
-  border: 0;
-  border-bottom: 1px solid #d5dacd;
-  border-radius: 0;
-  color: #252b25;
-  background: transparent;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.32rem;
+  padding: 7px 10px;
+  border: 1px solid #d5dacd;
+  border-radius: 8px;
+  color: #414a3b;
+  background: #fff;
+  font-size: 0.84rem;
 }
 
 .item-editor:focus {
   outline: 0;
-  border-bottom-color: #758d61;
+  border-color: #758d61;
 }
 
 .setting-label {
