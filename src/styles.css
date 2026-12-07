@@ -1331,3 +1331,17 @@ h1 {
   color: #828a7b;
   font-size: 0.8rem;
 }
+
+/* Claude connection, in the top strip with import/export and file sync */
+.claude-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 12px;
+}
+
+.claude-controls > span:not(.file-sync-name) {
+  color: #828a7b;
+  font-size: 0.76rem;
+}

@@ -1,0 +1,186 @@
+// The LLM tasks the editor uses, independent of which model runs them. Both the dev server
+// (local OpenAI-compatible model, see vite.config.js) and the browser's Claude adapter
+// (src/llm/claude.js) build the same prompts and read replies with the same parsers.
+//
+// A "complete" function runs one request: complete({ system, user, maxTokens }) resolves to
+// { content, reasoning } (reasoning is optional text some local models return separately).
+
+export class TaskError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function getSetting({ content, reasoning }, settings) {
+  const text = content?.trim();
+  if (text) {
+    const match = settings.find(
+      (setting) => setting.toLowerCase() === text.replace(/[.,"'`]/g, "").trim().toLowerCase(),
+    );
+    if (match) {
+      return match;
+    }
+
+    const contentMatches = settings.filter((setting) =>
+      new RegExp(`\\b${setting.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text),
+    );
+    if (contentMatches.length === 1) {
+      return contentMatches[0];
+    }
+  }
+
+  const explicitSelections = [
+    ...(reasoning || "").matchAll(
+      /(?:FINAL SETTING|final (?:answer|choice|selection)|selected setting)\s*[:=-]\s*["'“]?([^\n"'”]+)/gi,
+    ),
+  ];
+
+  for (const selection of explicitSelections.reverse()) {
+    const value = selection[1].replace(/[.,"'`”]/g, "").trim().toLowerCase();
+    const match = settings.find((setting) => setting.toLowerCase() === value);
+    if (match) {
+      return match;
+    }
+  }
+
+  return null;
+}
+
+function getBlocker({ content, reasoning }) {
+  const text = content?.trim();
+  if (text) {
+    const blocker = text
+      .replace(/^FINAL BLOCKER\s*:\s*/i, "")
+      .replace(/^["'“]|["'”]$/g, "")
+      .trim();
+    return /^(?:<[^>]+>|\[[^\]]+\]|(?:the )?blocker(?: text)?)[.!?]?$/i.test(blocker)
+      ? null
+      : blocker;
+  }
+
+  const finalBlockers = [
+    ...(reasoning || "").matchAll(
+      /(?:FINAL BLOCKER|final (?:answer|blocker))\s*[:=-]\s*["'“]?(.+?)["'”]?\s*(?:\r?\n|$)/gi,
+    ),
+  ];
+
+  return finalBlockers.at(-1)?.[1]?.trim() || null;
+}
+
+// Reads nine distinct location names from a reply listing one per line (numbered,
+// bulleted or plain). Falls back to a single comma-separated line.
+function getLayout({ content }) {
+  const text = content?.trim() || "";
+  const clean = (value) =>
+    value
+      .replace(/^\s*(?:\d+\s*[.):-]|[-*•])\s*/, "")
+      .replace(/\*\*|__|`/g, "")
+      .replace(/^["'“]|["'”.]$/g, "")
+      .trim();
+
+  let names = text.split(/\r?\n/).map(clean).filter(Boolean);
+  if (names.length < 9 && names.length > 0) {
+    names = names.flatMap((line) => line.split(",")).map(clean).filter(Boolean);
+  }
+
+  const distinct = [];
+  for (const name of names) {
+    if (
+      name.length <= 40 &&
+      !distinct.some((existing) => existing.toLowerCase() === name.toLowerCase())
+    ) {
+      distinct.push(name);
+    }
+  }
+
+  return distinct.length >= 9 ? distinct.slice(0, 9) : null;
+}
+
+const TASKS = {
+  placement: {
+    validate: ({ item, settings }) =>
+      !item || !Array.isArray(settings) || settings.length === 0
+        ? "An item and a non-empty settings list are required"
+        : "",
+    request: ({ item, settings }) => ({
+      system:
+        "Choose the single setting that best fits the item from the provided list. " +
+        "Reply with only the exact setting name, with no explanation.",
+      user:
+        `For this item presented, which setting am I most likely to find it among this list of settings?\n` +
+        `Item: ${item}\nSettings: ${settings.join(", ")}`,
+      maxTokens: 3000,
+    }),
+    parse: (reply, { settings }) => {
+      const setting = getSetting(reply, settings);
+      return setting && { setting };
+    },
+    failure:
+      "The model did not return a setting from the map. Try generating placement again.",
+  },
+
+  blocker: {
+    validate: ({ item, nextItem, setting }) =>
+      !item || !nextItem || !setting ? "Current item, next item, and setting are required" : "",
+    request: ({ item, nextItem, setting }) => ({
+      system:
+        "For the given current item and next item and setting, construct a situation where the next item is needed to get the current item in that setting. " +
+        "The situation must be at most two sentences and under 50 words in total. " +
+        "Reply with only that situation as plain text: no title, no preamble, no explanation and no formatting.",
+      user: `Current item: ${item}\nNext item: ${nextItem}\nSetting: ${setting}`,
+      maxTokens: 3000,
+    }),
+    parse: (reply) => {
+      const blocker = getBlocker(reply);
+      return blocker && { blocker };
+    },
+    failure: "The model did not return a blocker. Try generating it again.",
+  },
+
+  layout: {
+    validate: ({ mapSetting }) =>
+      typeof mapSetting !== "string" || !mapSetting.trim() ? "A map setting is required" : "",
+    request: ({ mapSetting }) => ({
+      system:
+        "You design maps for adventure quests. Given a map's setting, lay out a 3 x 3 grid " +
+        "of nine distinct locations found in that setting. Neighbouring cells should make " +
+        "sense next to each other. Give each location a short name of one to three words. " +
+        "Reply with exactly nine lines, one location name per line, in reading order " +
+        "(top-left to bottom-right), with no numbering and no explanation.",
+      user: `Map setting: ${mapSetting.trim()}`,
+      maxTokens: 3000,
+    }),
+    parse: (reply) => {
+      const settings = getLayout(reply);
+      return settings && { settings };
+    },
+    failure:
+      "The model did not return nine distinct locations. Try suggesting a layout again.",
+  },
+};
+
+export const TASK_NAMES = Object.keys(TASKS);
+
+/**
+ * Runs a task with the given model adapter and returns its result object
+ * ({ setting } | { blocker } | { settings }). Throws TaskError with an HTTP-style status.
+ */
+export async function runTask(name, payload, complete) {
+  const task = TASKS[name];
+  if (!task) {
+    throw new TaskError(`Unknown task: ${name}`, 404);
+  }
+
+  const invalid = task.validate(payload || {});
+  if (invalid) {
+    throw new TaskError(invalid, 400);
+  }
+
+  const reply = await complete(task.request(payload));
+  const result = task.parse(reply || {}, payload);
+  if (!result) {
+    throw new TaskError(task.failure, 502);
+  }
+  return result;
+}
