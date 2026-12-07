@@ -1424,3 +1424,9 @@ h1 {
 .insert-above .insert-button {
   margin-top: 0;
 }
+
+/* Notes excerpt under a foreign item suggestion found through its notes */
+.foreign-suggestion-notes {
+  display: block;
+  margin-top: 2px;
+}

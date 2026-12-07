@@ -468,8 +468,15 @@ export default function QuestEditor({
       }
       for (const otherCard of otherQuest.cards) {
         const name = otherCard.item.trim();
+        const notes = otherCard.notes || "";
+        if (!name || (otherCard.itemId && card.parts.includes(otherCard.itemId))) {
+          continue;
+        }
+
+        // Rank: item name starts with the text, item name contains it, only the notes do.
         const position = name.toLowerCase().indexOf(query);
-        if (position < 0 || (otherCard.itemId && card.parts.includes(otherCard.itemId))) {
+        const notesMatch = notes.toLowerCase().includes(query);
+        if (position < 0 && !notesMatch) {
           continue;
         }
         matches.push({
@@ -477,17 +484,14 @@ export default function QuestEditor({
           questName: otherQuest.name,
           cardId: otherCard.id,
           item: name,
-          position,
+          notes: notesMatch ? notes : "",
+          rank: position === 0 ? 0 : position > 0 ? 1 : 2,
         });
       }
     }
 
     return matches
-      .sort(
-        (first, second) =>
-          (first.position === 0 ? 0 : 1) - (second.position === 0 ? 0 : 1) ||
-          first.item.localeCompare(second.item),
-      )
+      .sort((first, second) => first.rank - second.rank || first.item.localeCompare(second.item))
       .slice(0, MAX_FOREIGN_SUGGESTIONS);
   }
 
@@ -1318,6 +1322,7 @@ export default function QuestEditor({
               const itemName = compoundItem(card, itemsById);
               const nextItemName = compoundItem(nextCard, itemsById);
               const searching = foreignSearch.cardId === card.id;
+              const foreignQuery = searching ? foreignSearch.text.trim().toLowerCase() : "";
               const suggestions = searching ? foreignSuggestions(card, foreignSearch.text) : [];
               const highlighted = Math.min(foreignSearch.highlight, suggestions.length - 1);
 
@@ -1523,7 +1528,7 @@ export default function QuestEditor({
                             ? `foreign-suggestion-${card.id}-${highlighted}`
                             : undefined
                         }
-                        placeholder="Type to find an item from another quest…"
+                        placeholder="Type an item or words from its notes, in another quest…"
                         value={searching ? foreignSearch.text : ""}
                         onChange={(event) =>
                           setForeignSearch({
@@ -1587,11 +1592,21 @@ export default function QuestEditor({
                                 }
                                 onClick={() => handleAddForeignItem(card, suggestion)}
                               >
-                                <span className="search-result-item">{suggestion.item}</span>
+                                <span className="search-result-item">
+                                  {highlight(suggestion.item, foreignQuery)}
+                                </span>
                                 <span className="search-result-setting">
                                   {" "}
                                   · {suggestion.questName}
                                 </span>
+                                {suggestion.notes && (
+                                  <span className="search-result-notes foreign-suggestion-notes">
+                                    {highlight(
+                                      notesSnippet(suggestion.notes, foreignQuery),
+                                      foreignQuery,
+                                    )}
+                                  </span>
+                                )}
                               </li>
                             ))
                           )}
