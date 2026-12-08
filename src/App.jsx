@@ -173,6 +173,10 @@ export default function App() {
   const [editingTabId, setEditingTabId] = useState("");
   const [tabNameInput, setTabNameInput] = useState("");
   const [tabEditError, setTabEditError] = useState("");
+  // While the quest card is open: { questId, original, focus }. Escape restores the original
+  // description; focus is the field clicked to open the card ("name" or "description").
+  const [descriptionEdit, setDescriptionEdit] = useState(null);
+  const questCardRef = useRef(null);
   // Tracks the tab being renamed so a blur fired after Enter or Escape is ignored.
   const editingTabRef = useRef("");
   const importInputRef = useRef(null);
@@ -488,7 +492,43 @@ export default function App() {
     setEditingTabId("");
     setTabNameInput("");
     setTabEditError("");
+    setDescriptionEdit(null);
   }
+
+  // Opens the quest card's name and description fields, focusing the one clicked.
+  function openQuestCard(focus) {
+    startRenamingTab(activeQuest);
+    setDescriptionEdit({
+      questId: activeQuest.id,
+      original: activeQuest.description || "",
+      focus,
+    });
+  }
+
+  // Closes the quest card, undoing the name and description typed since it opened.
+  function cancelQuestCard() {
+    if (descriptionEdit) {
+      const { questId, original } = descriptionEdit;
+      updateQuest(questId, (quest) => ({ ...quest, description: original }));
+    }
+    stopRenamingTab();
+  }
+
+  const questCardOpen = editingTabId === activeQuest.id;
+  const saveQuestCardRef = useRef(null);
+  saveQuestCardRef.current = () => handleRenameTab(activeQuest);
+  useEffect(() => {
+    if (!editingTabId) {
+      return undefined;
+    }
+    function handlePointerDown(event) {
+      if (!questCardRef.current?.contains(event.target)) {
+        saveQuestCardRef.current();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [editingTabId]);
 
   function handleRenameTab(quest) {
     if (editingTabRef.current !== quest.id) {
@@ -884,12 +924,25 @@ export default function App() {
           </button>
         </nav>
 
-        <section className="map-builder quest-name-panel" aria-label="Quest name">
+        {/* Closed, the card shows the quest name, and the description if there is one. Clicking
+            either opens the card: a name field and a description field (to add one, if empty).
+            It saves and closes on Enter, the check button, a click outside or tabbing out;
+            Escape cancels both. */}
+        <section
+          className="map-builder quest-name-panel"
+          aria-label="Quest name"
+          ref={questCardRef}
+          onBlur={(event) => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+              handleRenameTab(activeQuest);
+            }
+          }}
+        >
           <div className="map-builder-setting">
             <span className="map-builder-label" id="quest-name-label">
               Quest
             </span>
-            {editingTabId === activeQuest.id ? (
+            {questCardOpen ? (
               <form
                 className="map-builder-edit"
                 autoComplete="off"
@@ -908,16 +961,15 @@ export default function App() {
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "Escape") {
-                      stopRenamingTab();
+                      cancelQuestCard();
                     }
                   }}
-                  onBlur={() => handleRenameTab(activeQuest)}
-                  autoFocus
+                  autoFocus={descriptionEdit?.focus !== "description"}
                 />
                 <button
                   className="map-cell-icon-button"
                   type="submit"
-                  aria-label="Save quest name"
+                  aria-label="Save quest name and description"
                   title="Save"
                   onMouseDown={(event) => event.preventDefault()}
                 >
@@ -925,37 +977,59 @@ export default function App() {
                 </button>
               </form>
             ) : (
-              <div className="map-builder-value">
+              <button
+                className="map-builder-value editable-display"
+                type="button"
+                aria-label={`Quest name: ${activeQuest.name}. Click to edit`}
+                title="Click to edit"
+                onClick={() => openQuestCard("name")}
+              >
                 <strong>{activeQuest.name}</strong>
-                <button
-                  className="map-cell-icon-button"
-                  type="button"
-                  aria-label="Edit quest name"
-                  title="Edit quest name"
-                  onClick={() => startRenamingTab(activeQuest)}
-                >
-                  <FontAwesomeIcon icon={faPen} />
-                </button>
-              </div>
+                <FontAwesomeIcon className="editable-display-icon" icon={faPen} />
+              </button>
             )}
           </div>
-          <div className="quest-description">
-            <label className="map-builder-label" htmlFor={`quest-description-${activeQuest.id}`}>
-              Description
-            </label>
-            <input
-              autoComplete="off"
-              id={`quest-description-${activeQuest.id}`}
-              value={activeQuest.description || ""}
-              onChange={(event) =>
-                updateQuest(activeQuest.id, (quest) => ({
-                  ...quest,
-                  description: event.target.value,
-                }))
-              }
-              placeholder="A quick description of this quest…"
-            />
-          </div>
+          {(questCardOpen || activeQuest.description?.trim()) && (
+            <div className="quest-description">
+              <label className="map-builder-label" htmlFor={`quest-description-${activeQuest.id}`}>
+                Description
+              </label>
+              {questCardOpen ? (
+                // Saves as you type; Escape restores the description from before the card opened.
+                <input
+                  autoComplete="off"
+                  id={`quest-description-${activeQuest.id}`}
+                  value={activeQuest.description || ""}
+                  onChange={(event) =>
+                    updateQuest(activeQuest.id, (quest) => ({
+                      ...quest,
+                      description: event.target.value,
+                    }))
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      handleRenameTab(activeQuest);
+                    } else if (event.key === "Escape") {
+                      cancelQuestCard();
+                    }
+                  }}
+                  placeholder="Add a quick description of this quest…"
+                  autoFocus={descriptionEdit?.focus === "description"}
+                />
+              ) : (
+                <button
+                  className="editable-display quest-description-display"
+                  id={`quest-description-${activeQuest.id}`}
+                  type="button"
+                  title="Click to edit"
+                  onClick={() => openQuestCard("description")}
+                >
+                  <span>{activeQuest.description.trim()}</span>
+                  <FontAwesomeIcon className="editable-display-icon" icon={faPen} />
+                </button>
+              )}
+            </div>
+          )}
         </section>
         {tabEditError && (
           <p className="inline-error" role="alert">

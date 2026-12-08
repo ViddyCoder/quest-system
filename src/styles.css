@@ -268,6 +268,42 @@ h1 {
   font-style: italic;
 }
 
+/* Text that turns into a field when clicked (quest name, description, map setting). Its
+   padding and border match the field, so the text stays put when editing starts. */
+.editable-display {
+  max-width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: text;
+}
+
+.editable-display:hover:not(:disabled) {
+  border-color: #d5dacd;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.editable-display:focus-visible {
+  outline: 3px solid rgba(95, 121, 67, 0.16);
+  border-color: #9aab89;
+}
+
+.editable-display-icon {
+  flex: none;
+  color: #9aa190;
+  font-size: 0.72rem;
+  opacity: 0;
+}
+
+.editable-display:hover:not(:disabled) .editable-display-icon,
+.editable-display:focus-visible .editable-display-icon {
+  opacity: 1;
+}
+
 .map-builder-edit input {
   flex: 1;
   min-width: 0;
@@ -1575,6 +1611,18 @@ h1 {
   border-radius: 8px;
   color: #414a3b;
   background: #fff;
+  font-size: 0.84rem;
+}
+
+.quest-description-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+  padding: 7px 10px;
+  color: #414a3b;
   font-size: 0.84rem;
 }
 

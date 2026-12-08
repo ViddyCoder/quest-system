@@ -194,6 +194,8 @@ export default function QuestEditor({
   const [editingCellIndex, setEditingCellIndex] = useState(-1);
   const [cellNameInput, setCellNameInput] = useState("");
   const [cellEditError, setCellEditError] = useState("");
+  // The map card is open: its setting field plus Copy map and Suggest Layout. Closed, it shows
+  // only the map setting as text.
   const [editingMapSetting, setEditingMapSetting] = useState(false);
   // The quest picked in the "Copy map" form; empty while the form is closed.
   const [copySourceId, setCopySourceId] = useState("");
@@ -201,6 +203,7 @@ export default function QuestEditor({
   // Track the cell / map setting being edited so a blur fired after Enter or Escape is ignored.
   const editingCellRef = useRef(-1);
   const editingMapSettingRef = useRef(false);
+  const mapCardRef = useRef(null);
 
   function setCards(next) {
     updateQuest(questId, (current) => ({
@@ -242,8 +245,31 @@ export default function QuestEditor({
 
     const mapSetting = mapSettingInput.trim();
     updateQuest(questId, (current) => ({ ...current, mapSetting }));
+    setCopySourceId("");
     stopEditingMapSetting();
   }
+
+  // Cancels the typed map setting and closes the map card.
+  function cancelEditingMapSetting() {
+    setCopySourceId("");
+    stopEditingMapSetting();
+  }
+
+  // The open map card saves and closes when a click lands outside it.
+  const saveMapSettingRef = useRef(handleSaveMapSetting);
+  saveMapSettingRef.current = handleSaveMapSetting;
+  useEffect(() => {
+    if (!editingMapSetting) {
+      return undefined;
+    }
+    function handlePointerDown(event) {
+      if (!mapCardRef.current?.contains(event.target)) {
+        saveMapSettingRef.current();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [editingMapSetting]);
 
   // Other quests whose map can be copied into this one.
   const copyableQuests = allQuests.filter(
@@ -273,18 +299,24 @@ export default function QuestEditor({
     }));
     setSelectedCellIndex(-1);
     setCopySourceId("");
+    stopEditingMapSetting();
   }
 
   // Asks the LLM for nine locations that suit the map setting. Stops keep their grid
   // position: a stop in the old top-left cell moves to the new top-left cell.
+  // The map card stays open; the typed map setting is saved first and used for the request.
   async function handleSuggestLayout() {
+    const mapSetting = mapSettingInput.trim();
     const previousSettings = settings;
-    updateQuest(questId, (current) => ({ ...current, layoutLoading: true, layoutError: "" }));
+    updateQuest(questId, (current) => ({
+      ...current,
+      mapSetting,
+      layoutLoading: true,
+      layoutError: "",
+    }));
 
     try {
-      const { settings: layout } = await requestTask("layout", {
-        mapSetting: quest.mapSetting,
-      });
+      const { settings: layout } = await requestTask("layout", { mapSetting });
 
       if (!isValidMap(layout)) {
         throw new Error("The model did not return nine distinct locations.");
@@ -1389,7 +1421,17 @@ export default function QuestEditor({
 
   return (
     <>
-      <section className="map-builder" aria-label="Map creation">
+      <section
+        className="map-builder"
+        aria-label="Map creation"
+        ref={mapCardRef}
+        onBlur={(event) => {
+          // Tabbing out of the open card saves and closes it, like clicking outside.
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+            handleSaveMapSetting();
+          }
+        }}
+      >
         <div className="map-builder-setting">
           <span className="map-builder-label" id={`map-setting-label-${questId}`}>
             Map
@@ -1410,10 +1452,9 @@ export default function QuestEditor({
                 onChange={(event) => setMapSettingInput(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
-                    stopEditingMapSetting();
+                    cancelEditingMapSetting();
                   }
                 }}
-                onBlur={handleSaveMapSetting}
                 placeholder="haunted lighthouse, desert bazaar…"
                 autoFocus
               />
@@ -1428,23 +1469,24 @@ export default function QuestEditor({
               </button>
             </form>
           ) : (
-            <div className="map-builder-value">
+            // Shown as text; clicking it turns it into the field above.
+            <button
+              className="map-builder-value editable-display"
+              type="button"
+              aria-label={`Map setting: ${quest.mapSetting || "not set"}. Click to edit`}
+              title="Click to edit"
+              disabled={layoutLoading}
+              onClick={startEditingMapSetting}
+            >
               <strong className={quest.mapSetting ? "" : "is-empty"}>
                 {quest.mapSetting || "Not set"}
               </strong>
-              <button
-                className="map-cell-icon-button"
-                type="button"
-                aria-label="Edit map setting"
-                title="Edit map setting"
-                disabled={layoutLoading}
-                onClick={startEditingMapSetting}
-              >
-                <FontAwesomeIcon icon={faPen} />
-              </button>
-            </div>
+              <FontAwesomeIcon className="editable-display-icon" icon={faPen} />
+            </button>
           )}
         </div>
+        {/* Copy map and Suggest Layout show only while the map card is open. */}
+        {editingMapSetting && (
         <div className="map-builder-actions">
           {copySourceId ? (
             <form
@@ -1492,7 +1534,7 @@ export default function QuestEditor({
                   : "Add another quest with a map first"
               }
               disabled={
-                busy || editingMapSetting || editingCellIndex >= 0 || copyableQuests.length === 0
+                busy || editingCellIndex >= 0 || copyableQuests.length === 0
               }
               onClick={() => setCopySourceId(copyableQuests[0].id)}
             >
@@ -1505,7 +1547,7 @@ export default function QuestEditor({
               className="blocker-button suggest-layout-button"
               type="button"
               disabled={
-                busy || editingMapSetting || editingCellIndex >= 0 || !quest.mapSetting?.trim()
+                busy || editingCellIndex >= 0 || !mapSettingInput.trim()
               }
               onClick={handleSuggestLayout}
             >
@@ -1523,6 +1565,7 @@ export default function QuestEditor({
             </button>
           )}
         </div>
+        )}
       </section>
       {quest.layoutError && (
         <p className="inline-error" role="alert">
