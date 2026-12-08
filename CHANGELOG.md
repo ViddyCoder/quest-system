@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.4.3] - 2026-12-08
+
+### Changed
+
+- In Events quests, linking a date's Calendar item no longer sets the stop's setting: not when a
+  date is picked, not when a stop is inserted by date, and not when hand-written stops are linked
+  on load. Adding a foreign item by hand still moves the stop to the matching grid cell.
+
 ## [1.4.2] - 2026-12-08
 
 ### Added

@@ -86,9 +86,8 @@ export function flattenCards(cards, flattened) {
 /**
  * On load: links each dated stop in an Events quest to its day's item in the first Calendar
  * quest, by the rules used when a date is set in the app, so stops added by editing the file
- * by hand get their Calendar item too. A stop that already links its day's item is left alone.
- * A newly linked stop without a setting also takes the one in the same grid cell as the day's
- * stop; a setting already written is kept. Calendar stops that had no item id get one from
+ * by hand get their Calendar item too. A stop that already links its day's item is left alone,
+ * and a stop's setting is never changed. Calendar stops that had no item id get one from
  * `makeItemId(reserved)`, which must avoid the ids in `reserved` as well as those in use.
  * Returns the quests unchanged when there is nothing to link.
  */
@@ -127,12 +126,7 @@ export function linkEventDays(quests, makeItemId) {
         return card;
       }
       questChanged = true;
-      const cell = dayCard.setting ? calendar.settings.indexOf(dayCard.setting) : -1;
-      return {
-        ...card,
-        parts: [...card.parts, itemId],
-        ...(!card.setting && cell >= 0 && { setting: quest.settings[cell] }),
-      };
+      return { ...card, parts: [...card.parts, itemId] };
     });
     if (!questChanged) {
       return quest;

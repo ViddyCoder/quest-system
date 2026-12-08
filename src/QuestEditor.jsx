@@ -553,9 +553,9 @@ export default function QuestEditor({
   }
 
   // The changes for giving an Events stop a date. The stop links the item of that day in the first
-  // Calendar quest as a foreign item, in place of the previous date's item, and takes the setting
-  // in the same grid cell as that day's stop. With no Calendar quest (or no stop for that day in
-  // it), only the date changes. Returns { date, setting?, updateParts(parts) }.
+  // Calendar quest as a foreign item, in place of the previous date's item. Unlike a foreign item
+  // added by hand, the day's item leaves the stop's setting alone. With no Calendar quest (or no
+  // stop for that day in it), only the date changes. Returns { date, updateParts(parts) }.
   function datedChanges(card, date) {
     const calendar = firstCalendarQuest(allQuests);
     const dayCard = (forDate) =>
@@ -563,8 +563,6 @@ export default function QuestEditor({
     const oldItemId = dayCard(card.date)?.itemId || "";
     const newDayCard = dayCard(date);
     const newItemId = newDayCard ? linkForeignItem(calendar.id, newDayCard.id) : "";
-    // Like adding any foreign item, the stop moves to the day's grid cell on this map.
-    const setting = newItemId ? settingMatching(calendar.id, newDayCard.id) : "";
 
     const updateParts = (parts) => {
       if (oldItemId === newItemId) {
@@ -578,7 +576,7 @@ export default function QuestEditor({
       const position = oldPosition >= 0 ? oldPosition : kept.length;
       return [...kept.slice(0, position), newItemId, ...kept.slice(position)];
     };
-    return { date, ...(setting && { setting }), updateParts };
+    return { date, updateParts };
   }
 
   // Renaming an item keeps every blocker as written; regenerate or edit them by hand if needed.
@@ -775,7 +773,7 @@ export default function QuestEditor({
   }
 
   // In an Events quest the insert form asks for a date: the new stop has that date (with its
-  // Calendar item and setting, see datedChanges) and an empty item, takes its place by date, and
+  // Calendar item, see datedChanges), an empty item and no setting, takes its place by date, and
   // becomes current.
   function handleInsertEvent(event) {
     event.preventDefault();
