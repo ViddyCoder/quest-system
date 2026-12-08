@@ -1608,6 +1608,21 @@ h1 {
   font-weight: 500;
 }
 
+/* The notes come first in the editing card, before the item. */
+.stop-notes {
+  margin-bottom: 14px;
+}
+
+.stop-notes .notes-label {
+  margin-top: 0;
+}
+
+/* An Events stop's date sits above its notes. */
+.stop-date {
+  display: grid;
+  margin-bottom: 12px;
+}
+
 .notes-editor {
   display: block;
   width: 100%;

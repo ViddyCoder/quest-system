@@ -1311,6 +1311,22 @@ export default function QuestEditor({
               />
             </div>
           )}
+          {/* Notes come first: they describe the stop, and Suggest Item works from them. */}
+          <div className="stop-notes">
+            <label className="notes-label" htmlFor={`notes-${card.id}`}>
+              Notes <span>Optional</span>
+            </label>
+            <textarea
+              autoComplete="off"
+              className="notes-editor"
+              id={`notes-${card.id}`}
+              value={card.notes || ""}
+              onChange={(event) => {
+                updateCard(card.id, { notes: event.target.value });
+              }}
+              rows={2}
+            />
+          </div>
           <p className="stop-kicker">ITEM</p>
           <label className="item-field-label" htmlFor={`item-${card.id}`}>
             Item
@@ -1693,19 +1709,6 @@ export default function QuestEditor({
             )}
           </div>
 
-          <label className="notes-label" htmlFor={`notes-${card.id}`}>
-            Notes <span>Optional</span>
-          </label>
-          <textarea
-            autoComplete="off"
-            className="notes-editor"
-            id={`notes-${card.id}`}
-            value={card.notes || ""}
-            onChange={(event) => {
-              updateCard(card.id, { notes: event.target.value });
-            }}
-            rows={2}
-          />
 
           {/* Insert item after on the left; Delete and Done (which closes the editor) on the
               right. The insert form opens below them. */}

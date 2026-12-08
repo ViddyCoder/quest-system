@@ -17,6 +17,7 @@ with `npm version <x.y.z> --no-git-tag-version` and add a matching section below
 - After inserting stops, the first new stop opens in the editor with its item field focused,
   ready to fill in. This applies to all three ways of inserting: Insert in the navigator, Insert
   item after and Insert above.
+- The editing card shows the notes first, above the item (and below the date in an Events quest).
 
 ## [1.4.3] - 2026-12-08
 
