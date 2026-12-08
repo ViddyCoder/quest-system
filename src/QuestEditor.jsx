@@ -45,6 +45,7 @@ const MAX_FOREIGN_SUGGESTIONS = 8;
 const INSERT_AT_START = "start";
 // The route list is windowed: only cards near the visible part of its scroll area are rendered.
 const ESTIMATED_CARD_HEIGHT = 120;
+const ESTIMATED_COMPACT_HEIGHT = 48; // an Events quest's compact route rows
 const CARD_GAP = 8;
 const OVERSCAN = 2; // cards rendered beyond each edge of the visible area
 
@@ -191,6 +192,8 @@ export default function QuestEditor({
   const labelOf = (index) =>
     (isEvents && shortEventDate(cards[index]?.date)) || displayStopLabel(isCalendar, index);
   const positionWord = isCalendar ? "DAY" : "STOP";
+  // Height assumed for route rows not yet measured.
+  const estimatedCardHeight = isEvents ? ESTIMATED_COMPACT_HEIGHT : ESTIMATED_CARD_HEIGHT;
   // The stop's position in its summary: the full date in an Events quest ("2026/1/3 Sat"), the
   // day code in a Calendar quest, otherwise the stop number (with the count, if asked).
   function positionText(index, withCount = false) {
@@ -928,7 +931,7 @@ export default function QuestEditor({
       : activeStop.item.trim()
     : "";
   function cardHeight(card) {
-    return cardHeightsRef.current.get(card.id) ?? ESTIMATED_CARD_HEIGHT;
+    return cardHeightsRef.current.get(card.id) ?? estimatedCardHeight;
   }
 
   const cardOffsets = [];
@@ -958,7 +961,7 @@ export default function QuestEditor({
     const first = Math.max(0, cardIndexAt(listScrollTop) - OVERSCAN);
     const last = Math.min(
       cards.length - 1,
-      cardIndexAt(listScrollTop + (listHeight || ESTIMATED_CARD_HEIGHT * 2)) + OVERSCAN,
+      cardIndexAt(listScrollTop + (listHeight || estimatedCardHeight * 2)) + OVERSCAN,
     );
     for (let index = first; index <= last; index += 1) {
       renderedIndices.add(index);
@@ -987,7 +990,7 @@ export default function QuestEditor({
             continue;
           }
 
-          const previous = cardHeightsRef.current.get(id) ?? ESTIMATED_CARD_HEIGHT;
+          const previous = cardHeightsRef.current.get(id) ?? estimatedCardHeight;
           if (height !== previous) {
             // Keep the view steady when a card above the visible area changes height.
             if (list && entry.target.offsetTop + previous <= list.scrollTop) {
@@ -1063,7 +1066,7 @@ export default function QuestEditor({
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list && activeStopIndex > 0) {
-      list.scrollTop = activeStopIndex * (ESTIMATED_CARD_HEIGHT + CARD_GAP);
+      list.scrollTop = activeStopIndex * (estimatedCardHeight + CARD_GAP);
       setListScrollTop(list.scrollTop);
     }
     // Only on mount; later moves go through goToStop.
@@ -1133,6 +1136,34 @@ export default function QuestEditor({
       .map((part) => itemsById.get(part)?.dayCode)
       .filter((code) => code && code !== dateCode)
       .map(formatDayCode);
+
+    // Events stops are compact: "2026/1/3 Sat - Item - Setting", then the blocker and the notes
+    // on their own lines when there are any.
+    if (isEvents) {
+      return (
+        <div className="summary-compact">
+          <p className="summary-compact-head">
+            <span className="summary-compact-date">{position}</span>
+            <span className="summary-compact-separator"> - </span>
+            <strong className="summary-compact-item">
+              {compoundItem(card, itemsById) || "Unnamed item"}
+            </strong>
+            {card.setting && (
+              <>
+                <span className="summary-compact-separator"> - </span>
+                <span className="summary-compact-setting">{card.setting}</span>
+              </>
+            )}
+            {dayCodes.length > 0 && (
+              <span className="summary-compact-setting"> - Day {dayCodes.join(", ")}</span>
+            )}
+          </p>
+          {card.blocker && <p className="summary-compact-line">{card.blocker}</p>}
+          {notes && <p className="summary-compact-line summary-compact-notes">{notes}</p>}
+        </div>
+      );
+    }
+
     return (
       <div className="summary-main">
         <span className="summary-position">
@@ -2173,7 +2204,9 @@ export default function QuestEditor({
                   style={{ top: cardOffsets[index] }}
                 >
                   {/* Read-only; clicking a row makes it the navigator's stop (and the editor's). */}
-                  <div className={`route-stop${index === activeStopIndex ? " is-active" : ""}`}>
+                  <div
+                    className={`route-stop${isEvents ? " is-compact" : ""}${index === activeStopIndex ? " is-active" : ""}`}
+                  >
                     <button
                       className="route-stop-select"
                       type="button"

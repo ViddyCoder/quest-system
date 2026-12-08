@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.4.1] - 2026-12-08
+
+### Changed
+
+- Events quests show their stops in a compact format, in the route list and the current stop
+  card: "2026/1/3 Sat - Item - Setting" on one line, then the blocker and the notes on their own
+  lines when there are any.
+
 ## [1.4.0] - 2026-12-08
 
 ### Added

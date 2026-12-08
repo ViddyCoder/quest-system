@@ -881,6 +881,60 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+/* Events stops: "date - item - setting" on one line, then the blocker and notes if any. */
+.summary-compact {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summary-compact-head,
+.summary-compact-line {
+  margin: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.summary-compact-head {
+  color: #34402c;
+  font-size: 0.86rem;
+}
+
+.summary-compact-date {
+  color: #627551;
+  font-size: 0.74rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+}
+
+.summary-compact-separator {
+  color: #a3aa99;
+}
+
+.summary-compact-item {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.96rem;
+  font-weight: 500;
+}
+
+.summary-compact-setting {
+  color: #66705e;
+}
+
+.summary-compact-line {
+  color: #66705e;
+  font-size: 0.77rem;
+}
+
+.summary-compact-notes {
+  color: #828a7b;
+  font-style: italic;
+}
+
+.route-stop.is-compact {
+  padding: 8px 12px;
+}
+
 .navigation-empty {
   margin: 0;
   color: #828a7b;
