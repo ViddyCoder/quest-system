@@ -13,6 +13,8 @@ with `npm version <x.y.z> --no-git-tag-version` and add a matching section below
 
 - The in-app guide explains the Calendar quest: its day codes, and how to date a stop by using
   a Calendar item as a foreign item.
+- Adding a foreign item moves the stop to the same grid cell on its own map as the foreign
+  item's stop has on its map. The setting can still be changed afterwards.
 
 ## [1.3.0] - 2026-12-08
 

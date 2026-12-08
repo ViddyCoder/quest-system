@@ -567,13 +567,28 @@ export default function QuestEditor({
     setForeignSearch({ cardId: "", text: "", highlight: 0 });
   }
 
+  // The setting in this quest's map at the same grid cell as the foreign stop's setting in its
+  // own map, or "" when that stop has no setting on its map.
+  function settingMatching(sourceQuestId, sourceCardId) {
+    const sourceQuest = allQuests.find((current) => current.id === sourceQuestId);
+    const sourceCard = sourceQuest?.cards.find((current) => current.id === sourceCardId);
+    const cell = sourceCard?.setting ? sourceQuest.settings.indexOf(sourceCard.setting) : -1;
+    return cell >= 0 ? settings[cell] : "";
+  }
+
+  // Adding a foreign item also moves the stop to the foreign stop's grid cell on this map.
   function handleAddForeignItem(card, suggestion) {
     const itemId = linkForeignItem(suggestion.questId, suggestion.cardId);
     if (itemId) {
+      const setting = settingMatching(suggestion.questId, suggestion.cardId);
       setCards((current) =>
         current.map((currentCard) =>
           currentCard.id === card.id && !currentCard.parts.includes(itemId)
-            ? { ...currentCard, parts: [...currentCard.parts, itemId] }
+            ? {
+                ...currentCard,
+                parts: [...currentCard.parts, itemId],
+                ...(setting && { setting }),
+              }
             : currentCard,
         ),
       );
