@@ -45,7 +45,7 @@ import {
   writeFile,
 } from "./fileSync";
 import QuestEditor, { toCards } from "./QuestEditor";
-import { flattenCards, flattenLinksTo } from "./foreignItems";
+import { flattenCards, flattenLinksTo, linkEventDays } from "./foreignItems";
 import {
   connectClaude,
   disconnectClaude,
@@ -53,7 +53,9 @@ import {
   subscribeClaude,
 } from "./llm/claude";
 import AppFooter from "./AppFooter";
+import { DEFAULT_QUEST_TYPE, QUEST_TYPES, sortByDate } from "./calendar";
 import GuideDialog from "./GuideDialog";
+import { newId } from "./ids";
 
 const STORAGE_KEY = "quest-system:quest";
 // Where the remembered api.key file handle is stored (see fileSync.js); never the key itself.
@@ -70,13 +72,19 @@ function loadActiveQuestId(quests) {
     return quests[0].id;
   }
 }
-let nextQuestId = 0;
 
-function toQuest({ name, description = "", mapSetting = "", settings, cards }) {
-  nextQuestId += 1;
+function toQuest({
+  name,
+  type = DEFAULT_QUEST_TYPE,
+  description = "",
+  mapSetting = "",
+  settings,
+  cards,
+}) {
   return {
-    id: `quest-${nextQuestId}`,
+    id: newId("quest"),
     name,
+    type,
     description,
     mapSetting,
     settings,
@@ -90,13 +98,20 @@ function getDefaultSettings() {
   return parseQuestsMarkdown(defaultQuestMarkdown)[0].settings;
 }
 
+// Parsed quests as loaded into the app, with Events stops linked to their Calendar days (for
+// stops added to the file by hand; see linkEventDays).
+function toLoadedQuests(parsed) {
+  const quests = parsed.map(toQuest);
+  return linkEventDays(quests, (reserved) => newItemId(quests, reserved));
+}
+
 function loadInitialQuests() {
   let storedError = "";
 
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      return { quests: parseQuestsMarkdown(stored).map(toQuest), error: "" };
+      return { quests: toLoadedQuests(parseQuestsMarkdown(stored)), error: "" };
     }
   } catch (error) {
     storedError = error.message;
@@ -237,7 +252,7 @@ export default function App() {
 
   // Replaces the quests with the file's, staying on the same tab when it still exists.
   function applyFileQuests(fileQuests) {
-    const loaded = fileQuests.map(toQuest);
+    const loaded = toLoadedQuests(fileQuests);
     setQuests(loaded);
     setActiveQuestId(
       (loaded.find((quest) => quest.name === activeNameRef.current) || loaded[0]).id,
@@ -503,6 +518,15 @@ export default function App() {
     setDescriptionEdit(null);
   }
 
+  // An Events quest keeps its stops sorted by date, so switching to Events sorts them.
+  function handleQuestTypeChange(questId, type) {
+    updateQuest(questId, (quest) => ({
+      ...quest,
+      type,
+      cards: type === "events" ? sortByDate(quest.cards) : quest.cards,
+    }));
+  }
+
   // Opens the quest card's name and description fields, focusing the one clicked.
   function openQuestCard(focus) {
     startRenamingTab(activeQuest);
@@ -585,7 +609,7 @@ export default function App() {
     setFileError("");
 
     try {
-      const imported = parseQuestsMarkdown(await file.text()).map(toQuest);
+      const imported = toLoadedQuests(parseQuestsMarkdown(await file.text()));
       setQuests(imported);
       setActiveQuestId(imported[0].id);
       setMapError("");
@@ -1095,6 +1119,30 @@ export default function App() {
                   <FontAwesomeIcon className="editable-display-icon" icon={faPen} />
                 </button>
               )}
+            </div>
+          )}
+          {/* The quest type applies as soon as it is picked; Escape does not undo it. */}
+          {questCardOpen && (
+            <div className="quest-type">
+              <label className="map-builder-label" htmlFor={`quest-type-${activeQuest.id}`}>
+                Type
+              </label>
+              <select
+                id={`quest-type-${activeQuest.id}`}
+                value={activeQuest.type || DEFAULT_QUEST_TYPE}
+                onChange={(event) => handleQuestTypeChange(activeQuest.id, event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    cancelQuestCard();
+                  }
+                }}
+              >
+                {QUEST_TYPES.map((type) => (
+                  <option key={type.value} value={type.value}>
+                    {type.label}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </section>

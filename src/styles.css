@@ -1822,13 +1822,16 @@ h1 {
 }
 
 /* Quick description in the Quest panel */
-.quest-description {
+.quest-description,
+.quest-type {
   display: grid;
   flex: 1 1 100%;
   gap: 6px;
 }
 
-.quest-description input {
+.quest-description input,
+.quest-type select,
+.stop-date input {
   width: 100%;
   padding: 7px 10px;
   border: 1px solid #d5dacd;
@@ -1850,7 +1853,9 @@ h1 {
   font-size: 0.84rem;
 }
 
-.quest-description input:focus {
+.quest-description input:focus,
+.quest-type select:focus,
+.stop-date input:focus {
   outline: 0;
   border-color: #758d61;
 }

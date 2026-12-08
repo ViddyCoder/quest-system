@@ -19,7 +19,21 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { LLM_ENABLED } from "./features";
-import { displayStopLabel, formatDayCode, isCalendarQuest } from "./calendar";
+import { newId } from "./ids";
+import {
+  calendarDayCode,
+  calendarDayIndex,
+  displayStopLabel,
+  eventDateInputValue,
+  firstCalendarQuest,
+  formatDayCode,
+  formatEventDate,
+  isCalendarQuest,
+  isEventsQuest,
+  parseEventDate,
+  shortEventDate,
+  sortByDate,
+} from "./calendar";
 import { getClaudeModel, subscribeClaude } from "./llm/claude";
 import { requestTask } from "./llm/requestTask";
 import { OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
@@ -27,7 +41,7 @@ import { compoundItem, flattenCards, flattenLinksTo, indexItemsById } from "./fo
 
 const SNIPPET_RADIUS = 40;
 const MAX_FOREIGN_SUGGESTIONS = 8;
-// insertAfterId value for the first card's "Insert above" form (card ids look like "card-N").
+// insertAfterId value for the first card's "Insert above" form (card ids look like "card-…").
 const INSERT_AT_START = "start";
 // The route list is windowed: only cards near the visible part of its scroll area are rendered.
 const ESTIMATED_CARD_HEIGHT = 120;
@@ -82,15 +96,13 @@ function notesSnippet(notes, query) {
 }
 
 const EMPTY_STOP = { item: "", setting: "", blocker: "", notes: "", parts: [OWN_ITEM], itemId: "" };
-let nextCardId = 0;
 
 // Converts parsed stops into editable cards; a route with no stops starts with one empty card.
 // Card ids are unique across every quest so in-flight LLM results always find their card.
 export function toCards(stops) {
   return (stops.length > 0 ? stops : [EMPTY_STOP]).map((stop) => {
-    nextCardId += 1;
     return {
-      id: `card-${nextCardId}`,
+      id: newId("card"),
       item: stop.item,
       setting: stop.setting || "",
       settingLoading: false,
@@ -106,6 +118,8 @@ export function toCards(stops) {
       parts: stop.parts ? [...stop.parts] : parseParts(""),
       // Persisted id of this stop's item, set once another stop links to it.
       itemId: stop.itemId || "",
+      // The stop's date ("yyyy/mm/dd") in an Events quest; "" if it has none.
+      date: stop.date || "",
     };
   });
 }
@@ -170,10 +184,24 @@ export default function QuestEditor({
   updateQuest,
 }) {
   const { id: questId, settings, cards } = quest;
-  // The Calendar quest labels its stops by day code (e.g. 1.05 for January 5) instead of index.
-  const isCalendar = isCalendarQuest(quest.name);
-  const labelOf = (index) => displayStopLabel(isCalendar, index);
+  // A Calendar quest labels its stops by day code (e.g. 1.05 for January 5) instead of index, and
+  // an Events quest by date (1/5), or by index for a stop without one.
+  const isCalendar = isCalendarQuest(quest);
+  const isEvents = isEventsQuest(quest);
+  const labelOf = (index) =>
+    (isEvents && shortEventDate(cards[index]?.date)) || displayStopLabel(isCalendar, index);
   const positionWord = isCalendar ? "DAY" : "STOP";
+  // The stop's position in its summary: the full date in an Events quest ("2026/1/3 Sat"), the
+  // day code in a Calendar quest, otherwise the stop number (with the count, if asked).
+  function positionText(index, withCount = false) {
+    if (isEvents) {
+      return formatEventDate(cards[index]?.date) || "NO DATE";
+    }
+    if (isCalendar) {
+      return `DAY ${labelOf(index)}`;
+    }
+    return `STOP ${labelOf(index)}${withCount ? ` / ${cards.length}` : ""}`;
+  }
   // LLM buttons need the dev server's local model or a connected Claude.
   const claudeModel = useSyncExternalStore(subscribeClaude, getClaudeModel);
   const llmAvailable = LLM_ENABLED || Boolean(claudeModel);
@@ -471,6 +499,71 @@ export default function QuestEditor({
     document.getElementById(`item-${activeStop.id}`)?.focus({ preventScroll: true });
   }
 
+  // A date input's value as a stop date: "" when cleared, null while it isn't a full date yet
+  // (the input passes through years like 0002 while one is typed).
+  function dateFromInput(value) {
+    const date = parseEventDate(value);
+    if (!value) {
+      return "";
+    }
+    return date && Number(date.slice(0, 4)) >= 1000 ? date : null;
+  }
+
+  // Sets an Events stop's date and moves the stop to its place by date (see datedChanges). The
+  // navigator (and the editor, if open) follows it.
+  function handleDateChange(card, value) {
+    const date = dateFromInput(value);
+    if (date === null || date === card.date) {
+      return;
+    }
+
+    const { updateParts, ...changes } = datedChanges(card, date);
+    const sorted = (current) =>
+      sortByDate(
+        current.map((currentCard) =>
+          currentCard.id === card.id
+            ? { ...currentCard, ...changes, parts: updateParts(currentCard.parts) }
+            : currentCard,
+        ),
+      );
+
+    setCards(sorted);
+    if (cards[activeStopIndex]?.id === card.id) {
+      const index = sorted(cards).findIndex((currentCard) => currentCard.id === card.id);
+      setActiveStopIndex(index);
+      pendingScrollIndexRef.current = index;
+    }
+  }
+
+  // The changes for giving an Events stop a date. The stop links the item of that day in the first
+  // Calendar quest as a foreign item, in place of the previous date's item, and takes the setting
+  // in the same grid cell as that day's stop. With no Calendar quest (or no stop for that day in
+  // it), only the date changes. Returns { date, setting?, updateParts(parts) }.
+  function datedChanges(card, date) {
+    const calendar = firstCalendarQuest(allQuests);
+    const dayCard = (forDate) =>
+      forDate ? calendar?.cards[calendarDayIndex(forDate)] : undefined;
+    const oldItemId = dayCard(card.date)?.itemId || "";
+    const newDayCard = dayCard(date);
+    const newItemId = newDayCard ? linkForeignItem(calendar.id, newDayCard.id) : "";
+    // Like adding any foreign item, the stop moves to the day's grid cell on this map.
+    const setting = newItemId ? settingMatching(calendar.id, newDayCard.id) : "";
+
+    const updateParts = (parts) => {
+      if (oldItemId === newItemId) {
+        return parts;
+      }
+      const oldPosition = parts.indexOf(oldItemId);
+      const kept = parts.filter((part) => part !== oldItemId);
+      if (!newItemId || kept.includes(newItemId)) {
+        return kept;
+      }
+      const position = oldPosition >= 0 ? oldPosition : kept.length;
+      return [...kept.slice(0, position), newItemId, ...kept.slice(position)];
+    };
+    return { date, ...(setting && { setting }), updateParts };
+  }
+
   // Renaming an item keeps every blocker as written; regenerate or edit them by hand if needed.
   function handleItemChange(cardId, item) {
     updateCard(cardId, { item });
@@ -664,6 +757,29 @@ export default function QuestEditor({
     updateCard(card.id, { blocker: card.blockerUndo ?? "", blockerUndo: null });
   }
 
+  // In an Events quest the insert form asks for a date: the new stop has that date (with its
+  // Calendar item and setting, see datedChanges) and an empty item, takes its place by date, and
+  // becomes current.
+  function handleInsertEvent(event) {
+    event.preventDefault();
+    const date = dateFromInput(newItemInput);
+    if (!date) {
+      return;
+    }
+
+    const [newCard] = toCards([{ item: "" }]);
+    const { updateParts, ...changes } = datedChanges(newCard, date);
+    const dated = { ...newCard, ...changes, parts: updateParts(newCard.parts) };
+    const updatedCards = sortByDate([...cards, dated]);
+    const newIndex = updatedCards.indexOf(dated);
+
+    setCards(updatedCards);
+    setActiveStopIndex(newIndex);
+    pendingScrollIndexRef.current = newIndex;
+    setInsertAfterId("");
+    setNewItemInput("");
+  }
+
   function handleInsertItem(event, index) {
     event.preventDefault();
     const items = newItemInput
@@ -688,15 +804,24 @@ export default function QuestEditor({
 
   // New stops can follow a stop with an item, while no other insert form is open and no LLM
   // request is running.
+  // A stop counts as filled in when it has a name, its own or from foreign items (an Events
+  // stop's may come only from its date's Calendar item), or a date.
   function canInsertAfter(card) {
     return (
-      Boolean(card?.item.trim()) &&
+      // In an Events quest the new stop goes in by date, so the stop it opens from can be empty.
+      Boolean(card && (isEvents || compoundItem(card, itemsById) || card.date)) &&
       !(insertAfterId && insertAfterId !== card.id) &&
       !cards.some(
         (currentCard) =>
           currentCard.itemLoading || currentCard.settingLoading || currentCard.blockerLoading,
       )
     );
+  }
+
+  // How the insert form names the stop the new items follow.
+  function insertLabel(index) {
+    const position = positionText(index);
+    return compoundItem(cards[index], itemsById) || (isEvents ? position : position.toLowerCase());
   }
 
   // Opens or closes the insert form after a stop.
@@ -707,6 +832,9 @@ export default function QuestEditor({
 
   // The form for new stops, after the stop at `index` (-1 inserts before the first stop).
   function renderInsertForm(formId, label, index) {
+    if (isEvents) {
+      return renderInsertEventForm(formId);
+    }
     return (
       <form
         autoComplete="off"
@@ -741,6 +869,48 @@ export default function QuestEditor({
         </div>
         <p className="insert-hint" id={`new-item-hint-${formId}`}>
           Separate items with commas to add several stops in order.
+        </p>
+      </form>
+    );
+  }
+
+  // The Events version of the insert form: a date for one new stop, which goes in by date
+  // wherever the form was opened.
+  function renderInsertEventForm(formId) {
+    return (
+      <form autoComplete="off" className="insert-form" onSubmit={handleInsertEvent}>
+        <label htmlFor={`new-item-${formId}`}>Date of the new event</label>
+        <div className="insert-form-row">
+          <input
+            id={`new-item-${formId}`}
+            type="date"
+            value={newItemInput}
+            onChange={(event) => setNewItemInput(event.target.value)}
+            aria-describedby={`new-item-hint-${formId}`}
+            autoFocus
+            required
+          />
+          <button
+            className="insert-confirm"
+            type="submit"
+            disabled={!dateFromInput(newItemInput)}
+          >
+            Insert
+          </button>
+          <button
+            className="secondary-button insert-cancel"
+            type="button"
+            onClick={() => {
+              setInsertAfterId("");
+              setNewItemInput("");
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+        <p className="insert-hint" id={`new-item-hint-${formId}`}>
+          The new stop takes its place by date
+          {firstCalendarQuest(allQuests) ? ", with that day's Calendar item" : ""}.
         </p>
       </form>
     );
@@ -956,10 +1126,12 @@ export default function QuestEditor({
   // Foreign items from the Calendar quest add their day codes after the position.
   function renderStopSummary(card, position) {
     const notes = card.notes?.trim();
+    // An Events stop's own date already shows, so its day's code is left out.
+    const dateCode = isEvents ? calendarDayCode(calendarDayIndex(card.date)) : "";
     const dayCodes = card.parts
       .filter((part) => part !== OWN_ITEM)
       .map((part) => itemsById.get(part)?.dayCode)
-      .filter(Boolean)
+      .filter((code) => code && code !== dateCode)
       .map(formatDayCode);
     return (
       <div className="summary-main">
@@ -1041,6 +1213,19 @@ export default function QuestEditor({
               </button>
               {insertAfterId === INSERT_AT_START &&
                 renderInsertForm("start", "New items before the first stop", -1)}
+            </div>
+          )}
+          {isEvents && (
+            <div className="stop-date">
+              <label className="stop-kicker" htmlFor={`date-${card.id}`}>
+                DATE
+              </label>
+              <input
+                id={`date-${card.id}`}
+                type="date"
+                value={eventDateInputValue(card.date)}
+                onChange={(event) => handleDateChange(card, event.target.value)}
+              />
             </div>
           )}
           <p className="stop-kicker">ITEM</p>
@@ -1449,7 +1634,7 @@ export default function QuestEditor({
             Insert item after
           </button>
           {insertAfterId === card.id &&
-            renderInsertForm(card.id, `New items after ${card.item}`, index)}
+            renderInsertForm(card.id, `New items after ${insertLabel(index)}`, index)}
 
           <div className="stop-card-footer">
             <button
@@ -1842,7 +2027,7 @@ export default function QuestEditor({
         <section className="navigator-insert" aria-label="Insert after current stop">
           {renderInsertForm(
             `navigator-${activeStop.id}`,
-            `New items after ${activeStop.item}`,
+            `New items after ${insertLabel(activeStopIndex)}`,
             activeStopIndex,
           )}
         </section>
@@ -1856,12 +2041,7 @@ export default function QuestEditor({
       <section className="current-stop-panel" aria-label="Current stop">
         {activeStop ? (
           <div className="active-stop-summary" aria-live="polite">
-            {renderStopSummary(
-              activeStop,
-              isCalendar
-                ? `DAY ${labelOf(activeStopIndex)}`
-                : `STOP ${labelOf(activeStopIndex)} / ${cards.length}`,
-            )}
+            {renderStopSummary(activeStop, positionText(activeStopIndex, true))}
           </div>
         ) : (
           <p className="navigation-empty">
@@ -2001,7 +2181,7 @@ export default function QuestEditor({
                       aria-current={index === activeStopIndex ? "true" : undefined}
                       onClick={() => goToStop(index)}
                     />
-                    {renderStopSummary(card, `${positionWord} ${labelOf(index)}`)}
+                    {renderStopSummary(card, positionText(index))}
                   </div>
                 </div>
               );

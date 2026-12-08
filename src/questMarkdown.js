@@ -4,6 +4,7 @@
 //
 //   # <Quest name>          (one section per quest)
 //   Description: <a quick description of the quest>   (optional)
+//   Type: <Calendar or Events>   (optional; without it the quest is a Blockers quest)
 //   ## Map
 //   Setting: <what the map depicts>   (optional)
 //   - <nine settings>
@@ -12,13 +13,23 @@
 //
 // Stops are ordered by their row in the table. The Stop number is a label for readers: it is
 // written on save but ignored on load, so reordering by hand means moving rows. In the Calendar
-// quest the Stop number is the stop's 3-digit day code instead (see calendar.js).
+// quest the Stop number is the stop's 3-digit day code instead, and in an Events quest it is the
+// stop's date, yyyy/mm/dd, which does set the order: Events stops load sorted by date (see
+// calendar.js).
 // Id: a globally unique id given to a stop's item once another stop (in any quest) links to it;
 // empty otherwise. Foreign: the ids of items from other stops that this stop combines with its
 // own item, in order, with "*" marking where its own item goes (e.g. "*, i-3k9x0q2m7a").
 // Files without the Foreign and Id columns still load: columns are found by their header.
 
-import { isCalendarQuest, stopLabel } from "./calendar";
+import {
+  CALENDAR_QUEST_NAME,
+  DEFAULT_QUEST_TYPE,
+  parseEventDate,
+  questTypeFromLabel,
+  questTypeLabel,
+  sortByDate,
+  stopLabel,
+} from "./calendar";
 
 /** Marks the stop's own item in a card's ordered `parts` list; other entries are item ids. */
 export const OWN_ITEM = "*";
@@ -138,7 +149,7 @@ export function parseParts(value) {
 const isHeaderRow = (cells) => cells[0]?.toLowerCase() === "stop";
 const isDividerRow = (cells) => cells.every((cell) => /^:?-+:?$/.test(cell));
 
-function parseRoute(lines, settings) {
+function parseRoute(lines, settings, type) {
   const rows = lines.map(parseMarkdownRow).filter((cells) => cells.length >= 2);
   const columns = routeColumns(rows);
   const cell = (cells, name) => (columns[name] >= 0 ? cells[columns[name]] || "" : "");
@@ -157,6 +168,7 @@ function parseRoute(lines, settings) {
       notes: unescapeMarkdownCell(cell(cells, "notes")),
       parts: parseParts(cell(cells, "foreign")),
       itemId: cell(cells, "id").trim(),
+      date: type === "events" ? parseEventDate(cell(cells, "stop")) : "",
     }));
 
   const unknownIndex = stops.findIndex(
@@ -168,16 +180,17 @@ function parseRoute(lines, settings) {
     );
   }
 
-  return stops;
+  return type === "events" ? sortByDate(stops) : stops;
 }
 
-// The optional "Description:" line between the quest's heading and its first "##" section.
-function parseDescription(lines) {
+// An optional "Key: value" line between the quest's heading and its first "##" section.
+function parseHeaderLine(lines, key) {
+  const pattern = new RegExp(`^\\s*${key}:\\s*(.*?)\\s*$`, "i");
   for (const line of lines) {
     if (/^#{1,2}\s/.test(line.trim())) {
       break;
     }
-    const match = line.match(/^\s*Description:\s*(.*?)\s*$/i);
+    const match = line.match(pattern);
     if (match) {
       return unescapeMarkdownLine(match[1]);
     }
@@ -185,13 +198,27 @@ function parseDescription(lines) {
   return "";
 }
 
-function parseQuestLines(lines) {
+// The quest's type from its "Type:" line. Files from before quest types had a Calendar quest
+// only by name, so a quest named "Calendar" without a Type line is still a Calendar quest.
+function parseType(lines, name) {
+  const type = questTypeFromLabel(parseHeaderLine(lines, "Type"));
+  if (type) {
+    return type;
+  }
+  return name.trim().toLowerCase() === CALENDAR_QUEST_NAME.toLowerCase()
+    ? "calendar"
+    : DEFAULT_QUEST_TYPE;
+}
+
+function parseQuestLines(lines, name) {
   const { settings, mapSetting } = parseMap(lines);
+  const type = parseType(lines, name);
   return {
-    description: parseDescription(lines),
+    type,
+    description: parseHeaderLine(lines, "Description"),
     mapSetting,
     settings,
-    cards: parseRoute(lines, settings),
+    cards: parseRoute(lines, settings, type),
   };
 }
 
@@ -219,7 +246,7 @@ export function parseQuestsMarkdown(markdown) {
 
   return sections.map((section) => {
     try {
-      return { name: section.name, ...parseQuestLines(section.lines) };
+      return { name: section.name, ...parseQuestLines(section.lines, section.name) };
     } catch (error) {
       throw new Error(
         sections.length > 1 ? `${section.name}: ${error.message}` : error.message,
@@ -233,11 +260,16 @@ function serializeParts(parts) {
   return parts && parts.some((part) => part !== OWN_ITEM) ? parts.join(", ") : "";
 }
 
-function serializeQuest({ name, description, mapSetting, settings, cards }) {
-  const isCalendar = isCalendarQuest(name);
+// The Stop cell: the date in an Events quest (empty if the stop has none), the day code in a
+// Calendar quest, otherwise the stop's number.
+function stopCell(type, card, index) {
+  return type === "events" ? card.date || "" : stopLabel(type === "calendar", index);
+}
+
+function serializeQuest({ name, type, description, mapSetting, settings, cards }) {
   const rows = cards.map((card, index) => {
     const cells = [
-      stopLabel(isCalendar, index),
+      stopCell(type, card, index),
       card.item,
       card.setting || "",
       card.blocker || "",
@@ -254,6 +286,7 @@ function serializeQuest({ name, description, mapSetting, settings, cards }) {
     ...(description?.trim()
       ? [`Description: ${escapeMarkdownCell(description.trim())}`, ""]
       : []),
+    ...(type && type !== DEFAULT_QUEST_TYPE ? [`Type: ${questTypeLabel(type)}`, ""] : []),
     "## Map",
     ...(mapSetting?.trim() ? [`Setting: ${escapeMarkdownCell(mapSetting.trim())}`, ""] : []),
     ...settings.map((setting) => `- ${escapeMarkdownCell(setting)}`),

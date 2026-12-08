@@ -152,9 +152,19 @@ The main risk is interference. Items from different quests may compete if they s
 
 ---
 
+## Quest Types
+
+Every quest has a **type**, chosen in the dropdown that appears when you click the quest's name card:
+
+- **Blockers** (the default): an ordinary quest, as described above.
+- **Calendar**: a quest for the days of the year. See *The Calendar Quest* below.
+- **Events**: a quest of dated stops, each linked to its day in the Calendar. See *The Events Quest* below.
+
+---
+
 ## The Calendar Quest
 
-A quest named **Calendar** is special: its route is the year itself. It holds one stop per day, 366 in all (February 29 included), in date order. The first stop is January 1 and the last is December 31, and as in every quest, the last day's blocker is cleared by the first day's item, so the year loops.
+A quest of type **Calendar** is special: its route is the year itself. It holds one stop per day, 366 in all (February 29 included), in date order. The first stop is January 1 and the last is December 31, and as in every quest, the last day's blocker is cleared by the first day's item, so the year loops.
 
 Give each day one memorable item. Once built, the Calendar is permanent infrastructure, like a map. Other quests can borrow its items to attach a date to something.
 
@@ -183,6 +193,22 @@ When you recall the stop, the borrowed item calls up its day, and the day calls 
 
 ---
 
+## The Events Quest
+
+A quest of type **Events** is a list of things that happen on particular dates: birthdays, appointments, deadlines. It works like any other quest, but each stop also has a **date**, picked from a calendar in its editing card.
+
+- **The day's item is linked for you.** When you set a stop's date, the stop takes the item for that day from the first Calendar quest as a foreign item. Its own item is left alone. Like any foreign item, it also moves the stop to the same cell of its map as that day's stop on the Calendar's map. Changing the date swaps the old day's item for the new one. If there is no Calendar quest yet, only the date is set.
+- **Inserting asks for a date.** The new stop gets that date (and its day's item) and goes in its place by date; give it its own item afterwards.
+- **Adding many events by hand?** Edit the quest file: write each date in the Stop column (`2026/01/03`) and leave Foreign empty. When the file loads, each dated stop gets its day's Calendar item, and its grid cell if Setting is empty.
+- **Stops stay in date order.** Setting or changing a date moves the stop to its place, and its foreign items move with it. Stops without a date wait at the end.
+- **The stop shows its full date**, for example *2026/1/3 Sat*.
+
+Because the stops are in date order, the route walks through the events as they happen. Each event's compound item joins it to its day in the Calendar, so the event calls up its date.
+
+If the Calendar quest is deleted, stops that borrowed its items keep the combined name as their own item, as with any deleted foreign item.
+
+---
+
 ## Memory Cost
 
 The Quest System is more cognitively demanding than the method of loci, where the route is fixed. Here, the route must be actively held and maintained as a closed loop. For long lists or multiple simultaneous quests, budget more rehearsal time than you might expect.
@@ -198,6 +224,10 @@ The payoff is flexibility and longterm storage: insertion is genuinely cheap, th
 ---
 
 ## Changelog
+
+### v0.6
+- Added **Quest Types** (Blockers, Calendar and Events) and **The Events Quest** section: dated stops kept in date order, each linked to its day in the Calendar.
+- The Calendar quest is now chosen by type rather than by name.
 
 ### v0.5
 - Added **The Calendar Quest** section: a 366-stop quest for the days of the year, its three-digit day codes, and how other quests link a date to a stop through foreign items.
