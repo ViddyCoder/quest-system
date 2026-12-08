@@ -199,6 +199,7 @@ A quest of type **Events** is a list of things that happen on particular dates: 
 
 - **The day's item is linked for you.** When you set a stop's date, the stop takes the item for that day from the first Calendar quest as a foreign item. Its own item is left alone. Like any foreign item, it also moves the stop to the same cell of its map as that day's stop on the Calendar's map. Changing the date swaps the old day's item for the new one. If there is no Calendar quest yet, only the date is set.
 - **Inserting asks for a date.** The new stop gets that date (and its day's item) and goes in its place by date; give it its own item afterwards.
+- **Adding many events by hand?** Edit the quest file: write each date in the Stop column (`2026/01/03`) and leave Foreign empty. When the file loads, each dated stop gets its day's Calendar item, and its grid cell if Setting is empty.
 - **Stops stay in date order.** Setting or changing a date moves the stop to its place, and its foreign items move with it. Stops without a date wait at the end.
 - **The stop shows its full date**, for example *2026/1/3 Sat*.
 

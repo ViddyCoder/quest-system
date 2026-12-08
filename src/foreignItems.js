@@ -2,7 +2,13 @@
 // listed by id in its `parts` (with OWN_ITEM marking where its own item goes).
 
 import { OWN_ITEM } from "./questMarkdown";
-import { calendarDayCode, isCalendarQuest } from "./calendar";
+import {
+  calendarDayCode,
+  calendarDayIndex,
+  firstCalendarQuest,
+  isCalendarQuest,
+  isEventsQuest,
+} from "./calendar";
 
 // itemId -> { item, questId, questName, cardId, dayCode } for every stop item that has an id.
 // dayCode is the stop's day code ("105") when it is in the Calendar quest, otherwise "".
@@ -75,4 +81,77 @@ export function flattenCards(cards, flattened) {
           ? { ...card, item: flattened.get(card.id), parts: [OWN_ITEM] }
           : card,
       );
+}
+
+/**
+ * On load: links each dated stop in an Events quest to its day's item in the first Calendar
+ * quest, by the rules used when a date is set in the app, so stops added by editing the file
+ * by hand get their Calendar item too. A stop that already links its day's item is left alone.
+ * A newly linked stop without a setting also takes the one in the same grid cell as the day's
+ * stop; a setting already written is kept. Calendar stops that had no item id get one from
+ * `makeItemId(reserved)`, which must avoid the ids in `reserved` as well as those in use.
+ * Returns the quests unchanged when there is nothing to link.
+ */
+export function linkEventDays(quests, makeItemId) {
+  const calendar = firstCalendarQuest(quests);
+  if (!calendar || !quests.some(isEventsQuest)) {
+    return quests;
+  }
+
+  const givenIds = new Map(); // Calendar stop index -> item id given here
+  function dayItemId(index) {
+    const dayCard = calendar.cards[index];
+    if (dayCard.itemId) {
+      return dayCard.itemId;
+    }
+    if (!givenIds.has(index)) {
+      givenIds.set(index, makeItemId([...givenIds.values()]));
+    }
+    return givenIds.get(index);
+  }
+
+  let changed = false;
+  const linked = quests.map((quest) => {
+    if (!isEventsQuest(quest)) {
+      return quest;
+    }
+    let questChanged = false;
+    const cards = quest.cards.map((card) => {
+      const index = card.date ? calendarDayIndex(card.date) : -1;
+      const dayCard = calendar.cards[index];
+      if (!dayCard) {
+        return card;
+      }
+      const itemId = dayItemId(index);
+      if (card.parts.includes(itemId)) {
+        return card;
+      }
+      questChanged = true;
+      const cell = dayCard.setting ? calendar.settings.indexOf(dayCard.setting) : -1;
+      return {
+        ...card,
+        parts: [...card.parts, itemId],
+        ...(!card.setting && cell >= 0 && { setting: quest.settings[cell] }),
+      };
+    });
+    if (!questChanged) {
+      return quest;
+    }
+    changed = true;
+    return { ...quest, cards };
+  });
+
+  if (!changed) {
+    return quests;
+  }
+  return linked.map((quest) =>
+    quest.id === calendar.id && givenIds.size > 0
+      ? {
+          ...quest,
+          cards: quest.cards.map((card, index) =>
+            givenIds.has(index) ? { ...card, itemId: givenIds.get(index) } : card,
+          ),
+        }
+      : quest,
+  );
 }

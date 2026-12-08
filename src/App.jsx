@@ -45,7 +45,7 @@ import {
   writeFile,
 } from "./fileSync";
 import QuestEditor, { toCards } from "./QuestEditor";
-import { flattenCards, flattenLinksTo } from "./foreignItems";
+import { flattenCards, flattenLinksTo, linkEventDays } from "./foreignItems";
 import {
   connectClaude,
   disconnectClaude,
@@ -98,13 +98,20 @@ function getDefaultSettings() {
   return parseQuestsMarkdown(defaultQuestMarkdown)[0].settings;
 }
 
+// Parsed quests as loaded into the app, with Events stops linked to their Calendar days (for
+// stops added to the file by hand; see linkEventDays).
+function toLoadedQuests(parsed) {
+  const quests = parsed.map(toQuest);
+  return linkEventDays(quests, (reserved) => newItemId(quests, reserved));
+}
+
 function loadInitialQuests() {
   let storedError = "";
 
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      return { quests: parseQuestsMarkdown(stored).map(toQuest), error: "" };
+      return { quests: toLoadedQuests(parseQuestsMarkdown(stored)), error: "" };
     }
   } catch (error) {
     storedError = error.message;
@@ -245,7 +252,7 @@ export default function App() {
 
   // Replaces the quests with the file's, staying on the same tab when it still exists.
   function applyFileQuests(fileQuests) {
-    const loaded = fileQuests.map(toQuest);
+    const loaded = toLoadedQuests(fileQuests);
     setQuests(loaded);
     setActiveQuestId(
       (loaded.find((quest) => quest.name === activeNameRef.current) || loaded[0]).id,
@@ -602,7 +609,7 @@ export default function App() {
     setFileError("");
 
     try {
-      const imported = parseQuestsMarkdown(await file.text()).map(toQuest);
+      const imported = toLoadedQuests(parseQuestsMarkdown(await file.text()));
       setQuests(imported);
       setActiveQuestId(imported[0].id);
       setMapError("");

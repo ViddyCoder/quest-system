@@ -18,7 +18,9 @@ with `npm version <x.y.z> --no-git-tag-version` and add a matching section below
   changing the stop's own item, and moves the stop to the same grid cell as that day's stop. Stops are kept sorted by date, undated stops last, and show the
   full date in their summary, for example "2026/1/3 Sat". Dates are saved as yyyy/mm/dd in the
   Stop column. Inserting in an Events quest asks for a date instead of item names, and adds one
-  stop with that date in its place by date.
+  stop with that date in its place by date. Stops added by editing the file by hand are linked
+  to their day's Calendar item when the file loads, and take that day's grid cell if their
+  Setting is empty.
 - The guide explains quest types and the Events quest.
 
 ### Changed
