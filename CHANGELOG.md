@@ -14,6 +14,9 @@ with `npm version <x.y.z> --no-git-tag-version` and add a matching section below
 - The bottom of a stop's editing card has Insert item after on the left and Delete and a new Done
   button on the right. Done closes the editor, like Done in the route navigator. The insert form
   opens below these buttons.
+- After inserting stops, the first new stop opens in the editor with its item field focused,
+  ready to fill in. This applies to all three ways of inserting: Insert in the navigator, Insert
+  item after and Insert above.
 
 ## [1.4.3] - 2026-12-08
 

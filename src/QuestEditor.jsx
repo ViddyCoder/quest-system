@@ -788,11 +788,7 @@ export default function QuestEditor({
     const updatedCards = sortByDate([...cards, dated]);
     const newIndex = updatedCards.indexOf(dated);
 
-    setCards(updatedCards);
-    setActiveStopIndex(newIndex);
-    pendingScrollIndexRef.current = newIndex;
-    setInsertAfterId("");
-    setNewItemInput("");
+    showInsertedStop(updatedCards, newIndex);
   }
 
   function handleInsertItem(event, index) {
@@ -809,12 +805,23 @@ export default function QuestEditor({
     const updatedCards = [...cards];
     updatedCards.splice(index + 1, 0, ...insertedCards);
 
-    setCards(updatedCards);
-    // The first new stop becomes current; the list scrolls to it once it has been laid out.
-    setActiveStopIndex(index + 1);
-    pendingScrollIndexRef.current = index + 1;
-    setInsertAfterId("");
-    setNewItemInput("");
+    showInsertedStop(updatedCards, index + 1);
+  }
+
+  // After an insert: the first new stop (at `index` in `updatedCards`) becomes current and opens
+  // in the editor with its item field focused, and the list scrolls to it once it has been laid
+  // out. The insert form closes.
+  function showInsertedStop(updatedCards, index) {
+    // Set before the render below, whose layout effect does the scrolling.
+    pendingScrollIndexRef.current = index;
+    flushSync(() => {
+      setCards(updatedCards);
+      setActiveStopIndex(index);
+      setInlineEditing(true);
+      setInsertAfterId("");
+      setNewItemInput("");
+    });
+    document.getElementById(`item-${updatedCards[index].id}`)?.focus({ preventScroll: true });
   }
 
   // New stops can follow a stop with an item, while no other insert form is open and no LLM
