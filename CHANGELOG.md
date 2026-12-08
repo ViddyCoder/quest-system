@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [Unreleased]
+
+### Changed
+
+- The in-app guide explains the Calendar quest: its day codes, and how to date a stop by using
+  a Calendar item as a foreign item.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added
