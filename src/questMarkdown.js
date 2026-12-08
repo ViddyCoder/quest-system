@@ -13,7 +13,7 @@
 //
 // Stops are ordered by their row in the table. The Stop number is a label for readers: it is
 // written on save but ignored on load, so reordering by hand means moving rows. In the Calendar
-// quest the Stop number is the stop's 3-digit day code instead, and in an Events quest it is the
+// quest the Stop number is the stop's 4-digit day code (MMDD) instead, and in an Events quest it is the
 // stop's date, yyyy/mm/dd, which does set the order: Events stops load sorted by date (see
 // calendar.js).
 // Id: a globally unique id given to a stop's item once another stop (in any quest) links to it;

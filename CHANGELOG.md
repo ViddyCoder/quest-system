@@ -7,6 +7,17 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.4.5] - 2026-12-08
+
+### Changed
+
+- Calendar day codes are now four digits, MMDD: the month (01 to 12) then the day (01 to 31).
+  November 12 is 1112, replacing 162; January 5 is 0105, replacing 105. The app shows them with a
+  dot between month and day (11.12, 01.05), and the Stop column of a Calendar quest stores them
+  without it. Calendar stops are still dated by their position, so existing files load
+  unchanged and get the new codes when next saved.
+- The guide's day code section describes the new codes.
+
 ## [1.4.4] - 2026-12-08
 
 ### Changed

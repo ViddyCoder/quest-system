@@ -11,7 +11,7 @@ import {
 } from "./calendar";
 
 // itemId -> { item, questId, questName, cardId, dayCode } for every stop item that has an id.
-// dayCode is the stop's day code ("105") when it is in the Calendar quest, otherwise "".
+// dayCode is the stop's day code ("0105") when it is in the Calendar quest, otherwise "".
 export function indexItemsById(quests) {
   const byId = new Map();
   for (const quest of quests) {

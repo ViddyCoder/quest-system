@@ -170,24 +170,24 @@ Give each day one memorable item. Once built, the Calendar is permanent infrastr
 
 ### Day codes
 
-Instead of a stop number, each Calendar stop is labeled with a three-digit **day code**:
+Instead of a stop number, each Calendar stop is labeled with a four-digit **day code**, *MMDD*:
 
-- **The first digit is the month**: the last digit of its number. January is 1 through September 9, then October is 0, November 1 and December 2.
-- **The last two digits are the day of the month.** In November and December, add 50 so they don't collide with January and February.
+- **The first two digits are the month**, 01 for January through 12 for December.
+- **The last two digits are the day of the month**, 01 through 31.
 
-The app shows the code with a dot after the month digit:
+The app shows the code with a dot between the month and the day, and the quest file stores it without one:
 
 ```
-January 5     1.05        October 31    0.31
-February 29   2.29        November 5    1.55
-September 30  9.30        December 25   2.75
+January 1     01.01  (0101)      October 31    10.31  (1031)
+January 5     01.05  (0105)      November 12   11.12  (1112)
+February 29   02.29  (0229)      December 31   12.31  (1231)
 ```
 
 A day's code depends only on its position in the route, so keep the Calendar at exactly 366 stops in date order. Inserting or deleting a stop would shift every later day to a different date.
 
 ### Linking a date to another quest
 
-Any stop can combine its own item with **foreign items**: items borrowed from other stops, in its own quest or another. Together they make a *compound item*. To date a stop, add the item of the day you want from the Calendar quest as a foreign item. The stop then shows that day's code next to its stop number, for example *STOP 07 · 1.05*.
+Any stop can combine its own item with **foreign items**: items borrowed from other stops, in its own quest or another. Together they make a *compound item*. To date a stop, add the item of the day you want from the Calendar quest as a foreign item. The stop then shows that day's code next to its stop number, for example *STOP 07 - Day 01.05*.
 
 When you recall the stop, the borrowed item calls up its day, and the day calls up its date.
 
@@ -224,6 +224,9 @@ The payoff is flexibility and longterm storage: insertion is genuinely cheap, th
 ---
 
 ## Changelog
+
+### v0.7
+- Day codes are now four digits, *MMDD* (November 12 is 1112, shown as 11.12), replacing the three-digit codes that added 50 in November and December.
 
 ### v0.6
 - Added **Quest Types** (Blockers, Calendar and Events) and **The Events Quest** section: dated stops kept in date order, each linked to its day in the Calendar.

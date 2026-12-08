@@ -197,7 +197,7 @@ export default function QuestEditor({
   updateQuest,
 }) {
   const { id: questId, settings, cards } = quest;
-  // A Calendar quest labels its stops by day code (e.g. 1.05 for January 5) instead of index, and
+  // A Calendar quest labels its stops by day code (e.g. 01.05 for January 5) instead of index, and
   // an Events quest by date (1/5), or by index for a stop without one.
   const isCalendar = isCalendarQuest(quest);
   const isEvents = isEventsQuest(quest);

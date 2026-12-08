@@ -3,15 +3,12 @@
 // Blockers (the default) is an ordinary quest.
 //
 // Calendar: one stop per day of a leap year (366 stops, February 29 included), in date order.
-// Its stops are labeled by a 3-digit day code instead of an index:
+// Its stops are labeled by a 4-digit day code, MMDD, instead of an index: the month (01 to 12)
+// then the day of the month (01 to 31), each zero-padded. January 5 is 0105 and November 12 is
+// 1112. The app shows it with a dot between month and day (01.05, 11.12).
 //
-//   first digit       the month's last digit (January = 1 ... September = 9, October = 0,
-//                     November = 1, December = 2)
-//   last two digits   the day of the month, plus 50 in November and December so they don't
-//                     collide with January and February (January 5 = 105, November 5 = 155)
-//
-// The code comes from the stop's position, like the usual index: stop 1 is January 1 (101),
-// stop 366 is December 31 (281). Stops past the 366th keep their usual index.
+// The code comes from the stop's position, like the usual index: stop 1 is January 1 (0101),
+// stop 366 is December 31 (1231). Stops past the 366th keep their usual index.
 //
 // Events: each stop can have a date (stored as "yyyy/mm/dd"), and the stops are kept sorted by
 // date, undated ones last. A stop's date links the item of that day in the first Calendar quest
@@ -55,7 +52,7 @@ const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 export const CALENDAR_DAYS = DAYS_IN_MONTH.reduce((total, days) => total + days, 0);
 
-/** The day code ("101" to "281") for the 0-based day of the year, or "" past the 366th day. */
+/** The day code, MMDD ("0101" to "1231"), for the 0-based day of the year, or "" past the 366th. */
 export function calendarDayCode(index) {
   if (!Number.isInteger(index) || index < 0 || index >= CALENDAR_DAYS) {
     return "";
@@ -66,9 +63,7 @@ export function calendarDayCode(index) {
     day -= DAYS_IN_MONTH[month];
     month += 1;
   }
-  const monthNumber = month + 1;
-  const dayCode = day + 1 + (monthNumber >= 11 ? 50 : 0);
-  return `${monthNumber % 10}${String(dayCode).padStart(2, "0")}`;
+  return `${String(month + 1).padStart(2, "0")}${String(day + 1).padStart(2, "0")}`;
 }
 
 /**
@@ -80,7 +75,7 @@ export function stopLabel(isCalendar, index) {
 }
 
 /**
- * The label shown in the app: a day code with a dot after the month digit ("1.05"), otherwise
+ * The label shown in the app: a day code with a dot between month and day ("01.05"), otherwise
  * the 1-based index, zero-padded to two digits.
  */
 export function displayStopLabel(isCalendar, index) {
@@ -88,9 +83,9 @@ export function displayStopLabel(isCalendar, index) {
   return code ? formatDayCode(code) : String(index + 1).padStart(2, "0");
 }
 
-/** A day code as shown in the app, with a dot after the month digit: "105" -> "1.05". */
+/** A day code as shown in the app, with a dot between month and day: "0105" -> "01.05". */
 export function formatDayCode(code) {
-  return `${code[0]}.${code.slice(1)}`;
+  return `${code.slice(0, 2)}.${code.slice(2)}`;
 }
 
 // ---- Event dates ("yyyy/mm/dd") ----
