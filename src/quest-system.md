@@ -152,6 +152,37 @@ The main risk is interference. Items from different quests may compete if they s
 
 ---
 
+## The Calendar Quest
+
+A quest named **Calendar** is special: its route is the year itself. It holds one stop per day, 366 in all (February 29 included), in date order. The first stop is January 1 and the last is December 31, and as in every quest, the last day's blocker is cleared by the first day's item, so the year loops.
+
+Give each day one memorable item. Once built, the Calendar is permanent infrastructure, like a map. Other quests can borrow its items to attach a date to something.
+
+### Day codes
+
+Instead of a stop number, each Calendar stop is labeled with a three-digit **day code**:
+
+- **The first digit is the month**: the last digit of its number. January is 1 through September 9, then October is 0, November 1 and December 2.
+- **The last two digits are the day of the month.** In November and December, add 50 so they don't collide with January and February.
+
+The app shows the code with a dot after the month digit:
+
+```
+January 5     1.05        October 31    0.31
+February 29   2.29        November 5    1.55
+September 30  9.30        December 25   2.75
+```
+
+A day's code depends only on its position in the route, so keep the Calendar at exactly 366 stops in date order. Inserting or deleting a stop would shift every later day to a different date.
+
+### Linking a date to another quest
+
+Any stop can combine its own item with **foreign items**: items borrowed from other stops, in its own quest or another. Together they make a *compound item*. To date a stop, add the item of the day you want from the Calendar quest as a foreign item. The stop then shows that day's code next to its stop number, for example *STOP 07 · 1.05*.
+
+When you recall the stop, the borrowed item calls up its day, and the day calls up its date.
+
+---
+
 ## Memory Cost
 
 The Quest System is more cognitively demanding than the method of loci, where the route is fixed. Here, the route must be actively held and maintained as a closed loop. For long lists or multiple simultaneous quests, budget more rehearsal time than you might expect.
@@ -167,6 +198,9 @@ The payoff is flexibility and longterm storage: insertion is genuinely cheap, th
 ---
 
 ## Changelog
+
+### v0.5
+- Added **The Calendar Quest** section: a 366-stop quest for the days of the year, its three-digit day codes, and how other quests link a date to a stop through foreign items.
 
 ### v0.4
 - Added **Go-To Blockers** section: four general-purpose "blocker glues" (mediate with an NPC, mechanical device, arbitrary preference, physical barrier) for linking unrelated items, plus guidance on using them.
