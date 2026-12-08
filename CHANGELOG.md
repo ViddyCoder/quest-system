@@ -7,6 +7,23 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.2.0] - 2026-12-07
+
+### Added
+
+- In-app guide: a ? button next to "The Quest System" opens a guide to building and using a
+  quest. It closes with ×, Escape or a click outside, and works offline in the installed app.
+
+### Changed
+
+- The quest name and description, and the map name and setting, show as plain text until their
+  card is clicked, then become editable. Enter or ✓ saves, Escape cancels, and clicking or tabbing
+  away closes the card.
+- An empty quest description is hidden until the quest card is opened, which offers to add one.
+- Copy map and Suggest Layout appear only while the map card is open.
+- The file controls collapse to a one-line summary. They open by themselves when there is a file
+  problem, such as a sync conflict, lost file access or a save error.
+
 ## [1.1.1] - 2026-12-07
 
 ### Added
