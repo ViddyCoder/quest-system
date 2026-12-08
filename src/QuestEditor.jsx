@@ -686,6 +686,25 @@ export default function QuestEditor({
     setNewItemInput("");
   }
 
+  // New stops can follow a stop with an item, while no other insert form is open and no LLM
+  // request is running.
+  function canInsertAfter(card) {
+    return (
+      Boolean(card?.item.trim()) &&
+      !(insertAfterId && insertAfterId !== card.id) &&
+      !cards.some(
+        (currentCard) =>
+          currentCard.itemLoading || currentCard.settingLoading || currentCard.blockerLoading,
+      )
+    );
+  }
+
+  // Opens or closes the insert form after a stop.
+  function toggleInsertAfter(cardId) {
+    setInsertAfterId((current) => (current === cardId ? "" : cardId));
+    setNewItemInput("");
+  }
+
   // The form for new stops, after the stop at `index` (-1 inserts before the first stop).
   function renderInsertForm(formId, label, index) {
     return (
@@ -1423,22 +1442,8 @@ export default function QuestEditor({
           <button
             className="secondary-button insert-button"
             type="button"
-            disabled={
-              !card.item.trim() ||
-              Boolean(insertAfterId && insertAfterId !== card.id) ||
-              cards.some(
-                (currentCard) =>
-                  currentCard.itemLoading ||
-                  currentCard.settingLoading ||
-                  currentCard.blockerLoading,
-              )
-            }
-            onClick={() => {
-              setInsertAfterId((current) =>
-                current === card.id ? "" : card.id,
-              );
-              setNewItemInput("");
-            }}
+            disabled={!canInsertAfter(card)}
+            onClick={() => toggleInsertAfter(card.id)}
           >
             <FontAwesomeIcon icon={faPlus} />
             Insert item after
@@ -1818,8 +1823,30 @@ export default function QuestEditor({
             <FontAwesomeIcon icon={inlineEditId ? faCheck : faPen} />
             {inlineEditId ? "Done" : "Edit"}
           </button>
+          {/* Like the editing card's "Insert item after", for the current stop. */}
+          <button
+            className="navigation-button"
+            type="button"
+            disabled={!canInsertAfter(activeStop)}
+            aria-expanded={Boolean(activeStop) && insertAfterId === activeStop.id}
+            onClick={() => toggleInsertAfter(activeStop.id)}
+          >
+            <FontAwesomeIcon icon={faPlus} />
+            Insert
+          </button>
         </div>
       </section>
+
+      {/* With the editor open, the form shows in the editing card instead. */}
+      {!inlineEditId && activeStop && insertAfterId === activeStop.id && (
+        <section className="navigator-insert" aria-label="Insert after current stop">
+          {renderInsertForm(
+            `navigator-${activeStop.id}`,
+            `New items after ${activeStop.item}`,
+            activeStopIndex,
+          )}
+        </section>
+      )}
 
       {inlineEditId ? (
         <section className="inline-stop-editor" aria-label="Edit current stop">

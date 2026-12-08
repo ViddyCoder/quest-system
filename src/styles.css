@@ -579,6 +579,7 @@ h1 {
 
 .route-navigator,
 .current-stop-panel,
+.navigator-insert,
 .search-panel {
   margin-top: 12px;
   padding: 14px;
@@ -1352,6 +1353,14 @@ h1 {
   border: 1px solid #d9ddd3;
   border-radius: 10px;
   background: #f8f9f5;
+}
+
+/* Under the navigator, the insert form is the card's only content. */
+.navigator-insert .insert-form {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .insert-form > label {

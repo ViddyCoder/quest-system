@@ -9,6 +9,12 @@ with `npm version <x.y.z> --no-git-tag-version` and add a matching section below
 
 ## [Unreleased]
 
+### Added
+
+- An Insert button next to Edit in the route navigator opens the form for adding items after the
+  current stop, without opening the editor. The new items go in the same way as with "Insert item
+  after".
+
 ### Changed
 
 - The in-app guide explains the Calendar quest: its day codes, and how to date a stop by using
