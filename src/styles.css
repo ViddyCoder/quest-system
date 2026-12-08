@@ -1389,13 +1389,48 @@ h1 {
   font-weight: 800;
 }
 
-/* The bottom of a stop's editing card, holding its Delete button. */
+/* The bottom of a stop's editing card: Insert item after on the left, Delete and Done on the
+   right, and the insert form below them when it is open. */
 .stop-card-footer {
-  display: flex;
-  justify-content: flex-end;
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid #dce1d4;
+}
+
+.stop-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stop-card-actions-end {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.stop-card-footer .insert-button {
+  margin-top: 0;
+}
+
+.done-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  color: white;
+  background: #526844;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.done-button:hover {
+  background: #425636;
 }
 
 .suggest-setting-button {

@@ -1700,29 +1700,38 @@ export default function QuestEditor({
             rows={2}
           />
 
-          <button
-            className="secondary-button insert-button"
-            type="button"
-            disabled={!canInsertAfter(card)}
-            onClick={() => toggleInsertAfter(card.id)}
-          >
-            <FontAwesomeIcon icon={faPlus} />
-            Insert item after
-          </button>
-          {insertAfterId === card.id &&
-            renderInsertForm(card.id, `New items after ${insertLabel(index)}`, index)}
-
+          {/* Insert item after on the left; Delete and Done (which closes the editor) on the
+              right. The insert form opens below them. */}
           <div className="stop-card-footer">
-            <button
-              className="delete-button"
-              type="button"
-              aria-label={`Delete ${positionWord.toLowerCase()} ${labelOf(index)}`}
-              disabled={busy}
-              onClick={() => handleDeleteStop(index)}
-            >
-              <FontAwesomeIcon icon={faTrashCan} />
-              Delete
-            </button>
+            <div className="stop-card-actions">
+              <button
+                className="secondary-button insert-button"
+                type="button"
+                disabled={!canInsertAfter(card)}
+                onClick={() => toggleInsertAfter(card.id)}
+              >
+                <FontAwesomeIcon icon={faPlus} />
+                Insert item after
+              </button>
+              <div className="stop-card-actions-end">
+                <button
+                  className="delete-button"
+                  type="button"
+                  aria-label={`Delete ${positionWord.toLowerCase()} ${labelOf(index)}`}
+                  disabled={busy}
+                  onClick={() => handleDeleteStop(index)}
+                >
+                  <FontAwesomeIcon icon={faTrashCan} />
+                  Delete
+                </button>
+                <button className="done-button" type="button" onClick={handleEditActiveStop}>
+                  <FontAwesomeIcon icon={faCheck} />
+                  Done
+                </button>
+              </div>
+            </div>
+            {insertAfterId === card.id &&
+              renderInsertForm(card.id, `New items after ${insertLabel(index)}`, index)}
           </div>
         </div>
       </article>

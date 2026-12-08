@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [Unreleased]
+
+### Changed
+
+- The bottom of a stop's editing card has Insert item after on the left and Delete and a new Done
+  button on the right. Done closes the editor, like Done in the route navigator. The insert form
+  opens below these buttons.
+
 ## [1.4.3] - 2026-12-08
 
 ### Changed
