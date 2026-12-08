@@ -19,6 +19,7 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { LLM_ENABLED } from "./features";
+import { displayStopLabel, formatDayCode, isCalendarQuest } from "./calendar";
 import { getClaudeModel, subscribeClaude } from "./llm/claude";
 import { requestTask } from "./llm/requestTask";
 import { OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
@@ -169,6 +170,10 @@ export default function QuestEditor({
   updateQuest,
 }) {
   const { id: questId, settings, cards } = quest;
+  // The Calendar quest labels its stops by day code (e.g. 1.05 for January 5) instead of index.
+  const isCalendar = isCalendarQuest(quest.name);
+  const labelOf = (index) => displayStopLabel(isCalendar, index);
+  const positionWord = isCalendar ? "DAY" : "STOP";
   // LLM buttons need the dev server's local model or a connected Claude.
   const claudeModel = useSyncExternalStore(subscribeClaude, getClaudeModel);
   const llmAvailable = LLM_ENABLED || Boolean(claudeModel);
@@ -512,7 +517,7 @@ export default function QuestEditor({
       return sourceQuestName;
     }
     const index = cards.findIndex((current) => current.id === sourceCardId);
-    return index >= 0 ? `Stop ${index + 1}` : sourceQuestName;
+    return index >= 0 ? `${isCalendar ? "Day" : "Stop"} ${labelOf(index)}` : sourceQuestName;
   }
 
   // Items from other stops, in this quest or another, that match the typed text, best first.
@@ -914,11 +919,20 @@ export default function QuestEditor({
 
   // A stop's details, read-only: shown in the current stop panel and in each route list row.
   // Top row: item on the left, setting on the right. Bottom row: blocker and notes.
+  // Foreign items from the Calendar quest add their day codes after the position.
   function renderStopSummary(card, position) {
     const notes = card.notes?.trim();
+    const dayCodes = card.parts
+      .filter((part) => part !== OWN_ITEM)
+      .map((part) => itemsById.get(part)?.dayCode)
+      .filter(Boolean)
+      .map(formatDayCode);
     return (
       <div className="summary-main">
-        <span className="summary-position">{position}</span>
+        <span className="summary-position">
+          {position}
+          {dayCodes.length > 0 && ` - Day ${dayCodes.join(", ")}`}
+        </span>
         <div className="summary-fields">
           {/* A stop with foreign items shows its compound item in place of its own item. */}
           <div>
@@ -965,7 +979,7 @@ export default function QuestEditor({
 
     return (
       <article className="stop-card" id={`stop-${card.id}`}>
-        <div className="stop-index">{String(index + 1).padStart(2, "0")}</div>
+        <div className="stop-index">{labelOf(index)}</div>
         <div className="stop-content">
           {index === 0 && (
             <div className="insert-above">
@@ -1357,7 +1371,7 @@ export default function QuestEditor({
               <AutoGrowTextarea
                 autoComplete="off"
                 className="blocker-editor"
-                aria-label={`Blocker for ${card.item || `stop ${index + 1}`}`}
+                aria-label={`Blocker for ${card.item || `${positionWord.toLowerCase()} ${labelOf(index)}`}`}
                 value={card.blocker}
                 onChange={(event) => {
                   updateCard(card.id, { blocker: event.target.value });
@@ -1421,7 +1435,7 @@ export default function QuestEditor({
             <button
               className="delete-button"
               type="button"
-              aria-label={`Delete stop ${index + 1}`}
+              aria-label={`Delete ${positionWord.toLowerCase()} ${labelOf(index)}`}
               disabled={busy}
               onClick={() => handleDeleteStop(index)}
             >
@@ -1722,7 +1736,7 @@ export default function QuestEditor({
                       onClick={() => goToStop(index)}
                     >
                       <span className="search-result-stop">
-                        {String(index + 1).padStart(2, "0")}
+                        {labelOf(index)}
                       </span>
                       <span className="search-result-body">
                         <span className="search-result-item">{card.item || "Unnamed item"}</span>
@@ -1802,7 +1816,9 @@ export default function QuestEditor({
           <div className="active-stop-summary" aria-live="polite">
             {renderStopSummary(
               activeStop,
-              `STOP ${String(activeStopIndex + 1).padStart(2, "0")} / ${cards.length}`,
+              isCalendar
+                ? `DAY ${labelOf(activeStopIndex)}`
+                : `STOP ${labelOf(activeStopIndex)} / ${cards.length}`,
             )}
           </div>
         ) : (
@@ -1870,7 +1886,7 @@ export default function QuestEditor({
                         onClick={() => goToStop(index)}
                       >
                         <span className="search-result-stop">
-                          {String(index + 1).padStart(2, "0")}
+                          {labelOf(index)}
                         </span>
                         <span className="search-result-body">
                           <span className="search-result-item">
@@ -1939,11 +1955,11 @@ export default function QuestEditor({
                     <button
                       className="route-stop-select"
                       type="button"
-                      aria-label={`Go to stop ${index + 1}: ${compoundItem(card, itemsById) || "Unnamed item"}`}
+                      aria-label={`Go to ${positionWord.toLowerCase()} ${labelOf(index)}: ${compoundItem(card, itemsById) || "Unnamed item"}`}
                       aria-current={index === activeStopIndex ? "true" : undefined}
                       onClick={() => goToStop(index)}
                     />
-                    {renderStopSummary(card, `STOP ${String(index + 1).padStart(2, "0")}`)}
+                    {renderStopSummary(card, `${positionWord} ${labelOf(index)}`)}
                   </div>
                 </div>
               );

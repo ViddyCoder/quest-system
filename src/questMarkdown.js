@@ -11,11 +11,14 @@
 //   | Stop | Item | Setting | Blocker | Notes | Foreign | Id |
 //
 // Stops are ordered by their row in the table. The Stop number is a label for readers: it is
-// written on save but ignored on load, so reordering by hand means moving rows.
+// written on save but ignored on load, so reordering by hand means moving rows. In the Calendar
+// quest the Stop number is the stop's 3-digit day code instead (see calendar.js).
 // Id: a globally unique id given to a stop's item once another stop (in any quest) links to it;
 // empty otherwise. Foreign: the ids of items from other stops that this stop combines with its
 // own item, in order, with "*" marking where its own item goes (e.g. "*, i-3k9x0q2m7a").
 // Files without the Foreign and Id columns still load: columns are found by their header.
+
+import { isCalendarQuest, stopLabel } from "./calendar";
 
 /** Marks the stop's own item in a card's ordered `parts` list; other entries are item ids. */
 export const OWN_ITEM = "*";
@@ -231,9 +234,10 @@ function serializeParts(parts) {
 }
 
 function serializeQuest({ name, description, mapSetting, settings, cards }) {
+  const isCalendar = isCalendarQuest(name);
   const rows = cards.map((card, index) => {
     const cells = [
-      index + 1,
+      stopLabel(isCalendar, index),
       card.item,
       card.setting || "",
       card.blocker || "",
