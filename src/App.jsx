@@ -53,7 +53,9 @@ import {
   subscribeClaude,
 } from "./llm/claude";
 import AppFooter from "./AppFooter";
+import { DEFAULT_QUEST_TYPE, QUEST_TYPES, sortByDate } from "./calendar";
 import GuideDialog from "./GuideDialog";
+import { newId } from "./ids";
 
 const STORAGE_KEY = "quest-system:quest";
 // Where the remembered api.key file handle is stored (see fileSync.js); never the key itself.
@@ -70,13 +72,19 @@ function loadActiveQuestId(quests) {
     return quests[0].id;
   }
 }
-let nextQuestId = 0;
 
-function toQuest({ name, description = "", mapSetting = "", settings, cards }) {
-  nextQuestId += 1;
+function toQuest({
+  name,
+  type = DEFAULT_QUEST_TYPE,
+  description = "",
+  mapSetting = "",
+  settings,
+  cards,
+}) {
   return {
-    id: `quest-${nextQuestId}`,
+    id: newId("quest"),
     name,
+    type,
     description,
     mapSetting,
     settings,
@@ -501,6 +509,15 @@ export default function App() {
     setTabNameInput("");
     setTabEditError("");
     setDescriptionEdit(null);
+  }
+
+  // An Events quest keeps its stops sorted by date, so switching to Events sorts them.
+  function handleQuestTypeChange(questId, type) {
+    updateQuest(questId, (quest) => ({
+      ...quest,
+      type,
+      cards: type === "events" ? sortByDate(quest.cards) : quest.cards,
+    }));
   }
 
   // Opens the quest card's name and description fields, focusing the one clicked.
@@ -1095,6 +1112,30 @@ export default function App() {
                   <FontAwesomeIcon className="editable-display-icon" icon={faPen} />
                 </button>
               )}
+            </div>
+          )}
+          {/* The quest type applies as soon as it is picked; Escape does not undo it. */}
+          {questCardOpen && (
+            <div className="quest-type">
+              <label className="map-builder-label" htmlFor={`quest-type-${activeQuest.id}`}>
+                Type
+              </label>
+              <select
+                id={`quest-type-${activeQuest.id}`}
+                value={activeQuest.type || DEFAULT_QUEST_TYPE}
+                onChange={(event) => handleQuestTypeChange(activeQuest.id, event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    cancelQuestCard();
+                  }
+                }}
+              >
+                {QUEST_TYPES.map((type) => (
+                  <option key={type.value} value={type.value}>
+                    {type.label}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </section>

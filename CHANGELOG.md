@@ -7,6 +7,33 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [Unreleased]
+
+### Added
+
+- Quest types: a Type dropdown in the open quest card offers Blockers (the default, an ordinary
+  quest), Calendar and Events. The type is saved as a `Type:` line under the quest's heading.
+- Events quests: each stop's editing card has a date picker. Setting a date links that day's item
+  from the first Calendar quest as a foreign item (replacing the previous date's item), without
+  changing the stop's own item, and moves the stop to the same grid cell as that day's stop. Stops are kept sorted by date, undated stops last, and show the
+  full date in their summary, for example "2026/1/3 Sat". Dates are saved as yyyy/mm/dd in the
+  Stop column.
+- The guide explains quest types and the Events quest.
+
+### Changed
+
+- The Calendar quest is chosen by type instead of by name. A quest named "Calendar" in a file
+  from before quest types still loads as a Calendar quest.
+
+### Fixed
+
+- "+ New quest" could open the first quest instead of the new one, after the app had been
+  hot-reloaded during development: the new quest got the same id as the first. Stops could
+  collide the same way. Ids now come from one shared generator that can't repeat them.
+- Insert (in the navigator and the editing card) was unavailable for a stop without its own item,
+  such as an Events stop named only by its date's Calendar item. A stop with a foreign item or a
+  date can now have items inserted after it, and the insert form names it by its compound item.
+
 ## [1.3.1] - 2026-12-08
 
 ### Added

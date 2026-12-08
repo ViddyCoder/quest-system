@@ -9,7 +9,7 @@ import { calendarDayCode, isCalendarQuest } from "./calendar";
 export function indexItemsById(quests) {
   const byId = new Map();
   for (const quest of quests) {
-    const isCalendar = isCalendarQuest(quest.name);
+    const isCalendar = isCalendarQuest(quest);
     quest.cards.forEach((card, index) => {
       if (card.itemId && !byId.has(card.itemId)) {
         byId.set(card.itemId, {
