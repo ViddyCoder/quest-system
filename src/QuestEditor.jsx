@@ -61,6 +61,18 @@ function readActiveStops() {
   }
 }
 
+// Events quests whose route list shows the newest stops first, by quest name.
+const NEWEST_FIRST_KEY = "quest-system:newest-first";
+
+function readNewestFirst() {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(NEWEST_FIRST_KEY) || "{}");
+    return stored && typeof stored === "object" ? stored : {};
+  } catch {
+    return {};
+  }
+}
+
 function loadActiveStop(quest) {
   const index = readActiveStops()[quest.name];
   return Number.isInteger(index) && index >= 0 && index < quest.cards.length ? index : 0;
@@ -215,6 +227,8 @@ export default function QuestEditor({
   const [activeStopIndex, setActiveStopIndex] = useState(() => loadActiveStop(quest));
   const [listScrollTop, setListScrollTop] = useState(0);
   const [listHeight, setListHeight] = useState(0);
+  // Events only: list the route newest first. Display only; the stops stay in date order.
+  const [newestFirst, setNewestFirst] = useState(() => readNewestFirst()[quest.name] === true);
   const [focusedCardId, setFocusedCardId] = useState("");
   // The navigator's Edit opens the active stop's editing card under the navigation buttons.
   const [inlineEditing, setInlineEditing] = useState(false);
@@ -934,20 +948,35 @@ export default function QuestEditor({
     return cardHeightsRef.current.get(card.id) ?? estimatedCardHeight;
   }
 
-  const cardOffsets = [];
-  let routeHeight = 0;
-  cards.forEach((card, index) => {
-    cardOffsets.push(routeHeight);
-    routeHeight += cardHeight(card) + (index < cards.length - 1 ? CARD_GAP : 0);
+  // The route list's order, as card indices: the stops' order, except that an Events quest shown
+  // newest first lists its dated stops latest first (undated stops stay last).
+  const displayOrder = cards.map((_, index) => index);
+  if (isEvents && newestFirst) {
+    const dated = displayOrder.filter((index) => cards[index].date);
+    const undated = displayOrder.filter((index) => !cards[index].date);
+    displayOrder.splice(0, displayOrder.length, ...dated.reverse(), ...undated);
+  }
+  const displayPosition = []; // card index -> row in the list
+  displayOrder.forEach((index, position) => {
+    displayPosition[index] = position;
   });
 
-  // Index of the last card starting at or above a scroll position.
-  function cardIndexAt(y) {
+  const cardOffsets = []; // card index -> top of its row
+  const rowOffsets = []; // row -> its top
+  let routeHeight = 0;
+  displayOrder.forEach((index, position) => {
+    cardOffsets[index] = routeHeight;
+    rowOffsets.push(routeHeight);
+    routeHeight += cardHeight(cards[index]) + (position < cards.length - 1 ? CARD_GAP : 0);
+  });
+
+  // The last row starting at or above a scroll position.
+  function rowAt(y) {
     let low = 0;
     let high = cards.length - 1;
     while (low < high) {
       const mid = (low + high + 1) >> 1;
-      if (cardOffsets[mid] <= y) {
+      if (rowOffsets[mid] <= y) {
         low = mid;
       } else {
         high = mid - 1;
@@ -958,13 +987,13 @@ export default function QuestEditor({
 
   const renderedIndices = new Set();
   if (cards.length > 0) {
-    const first = Math.max(0, cardIndexAt(listScrollTop) - OVERSCAN);
+    const first = Math.max(0, rowAt(listScrollTop) - OVERSCAN);
     const last = Math.min(
       cards.length - 1,
-      cardIndexAt(listScrollTop + (listHeight || estimatedCardHeight * 2)) + OVERSCAN,
+      rowAt(listScrollTop + (listHeight || estimatedCardHeight * 2)) + OVERSCAN,
     );
-    for (let index = first; index <= last; index += 1) {
-      renderedIndices.add(index);
+    for (let position = first; position <= last; position += 1) {
+      renderedIndices.add(displayOrder[position]);
     }
   }
   // Keep a row that holds focus mounted even when scrolled away.
@@ -974,7 +1003,10 @@ export default function QuestEditor({
   if (focusedIndex >= 0) {
     renderedIndices.add(focusedIndex);
   }
-  const renderedCards = [...renderedIndices].sort((a, b) => a - b);
+  // In list order, so tabbing through the rows follows what is on screen.
+  const renderedCards = [...renderedIndices].sort(
+    (a, b) => displayPosition[a] - displayPosition[b],
+  );
 
   function getResizeObserver() {
     if (!resizeObserverRef.current && typeof ResizeObserver !== "undefined") {
@@ -1065,8 +1097,9 @@ export default function QuestEditor({
   // Open the list at the remembered stop.
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (list && activeStopIndex > 0) {
-      list.scrollTop = activeStopIndex * (estimatedCardHeight + CARD_GAP);
+    const position = displayPosition[activeStopIndex] ?? 0;
+    if (list && position > 0) {
+      list.scrollTop = position * (estimatedCardHeight + CARD_GAP);
       setListScrollTop(list.scrollTop);
     }
     // Only on mount; later moves go through goToStop.
@@ -1095,6 +1128,20 @@ export default function QuestEditor({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function handleNewestFirstChange(checked) {
+    setNewestFirst(checked);
+    // The current stop moves to the other end of the list; keep it in view.
+    pendingScrollIndexRef.current = activeStopIndex;
+    try {
+      window.localStorage.setItem(
+        NEWEST_FIRST_KEY,
+        JSON.stringify({ ...readNewestFirst(), [quest.name]: checked }),
+      );
+    } catch {
+      // Remembering the choice is optional; ignore storage failures.
+    }
+  }
 
   // Remember the navigator's stop so a reload (or returning to this tab) reopens it.
   useEffect(() => {
@@ -2174,6 +2221,17 @@ export default function QuestEditor({
               </span>
             </div>
           </div>
+
+          {isEvents && (
+            <label className="route-order-option">
+              <input
+                type="checkbox"
+                checked={newestFirst}
+                onChange={(event) => handleNewestFirstChange(event.target.checked)}
+              />
+              Newest first
+            </label>
+          )}
 
           <div
             className="route-window"

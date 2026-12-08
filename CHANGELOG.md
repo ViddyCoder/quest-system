@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.4.2] - 2026-12-08
+
+### Added
+
+- Events quests have a "Newest first" checkbox above the route list. It lists the dated stops
+  latest first (undated stops stay last) and is remembered for each quest. It changes only the
+  display: the stops stay in date order in the file and in the navigator.
+
 ## [1.4.1] - 2026-12-08
 
 ### Changed

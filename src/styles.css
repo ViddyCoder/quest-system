@@ -1125,6 +1125,23 @@ h1 {
   margin-bottom: 15px;
 }
 
+/* Events quests: the "Newest first" checkbox above the route list. */
+.route-order-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: -6px 0 10px;
+  color: #5f6a56;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.route-order-option input {
+  margin: 0;
+  accent-color: #627551;
+}
+
 .route-actions {
   display: flex;
   align-items: center;
