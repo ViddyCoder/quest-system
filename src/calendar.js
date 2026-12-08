@@ -49,5 +49,10 @@ export function stopLabel(isCalendar, index) {
  */
 export function displayStopLabel(isCalendar, index) {
   const code = isCalendar && calendarDayCode(index);
-  return code ? `${code[0]}.${code.slice(1)}` : String(index + 1).padStart(2, "0");
+  return code ? formatDayCode(code) : String(index + 1).padStart(2, "0");
+}
+
+/** A day code as shown in the app, with a dot after the month digit: "105" -> "1.05". */
+export function formatDayCode(code) {
+  return `${code[0]}.${code.slice(1)}`;
 }

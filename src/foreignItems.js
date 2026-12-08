@@ -2,21 +2,25 @@
 // listed by id in its `parts` (with OWN_ITEM marking where its own item goes).
 
 import { OWN_ITEM } from "./questMarkdown";
+import { calendarDayCode, isCalendarQuest } from "./calendar";
 
-// itemId -> { item, questId, questName, cardId } for every stop item that has an id.
+// itemId -> { item, questId, questName, cardId, dayCode } for every stop item that has an id.
+// dayCode is the stop's day code ("105") when it is in the Calendar quest, otherwise "".
 export function indexItemsById(quests) {
   const byId = new Map();
   for (const quest of quests) {
-    for (const card of quest.cards) {
+    const isCalendar = isCalendarQuest(quest.name);
+    quest.cards.forEach((card, index) => {
       if (card.itemId && !byId.has(card.itemId)) {
         byId.set(card.itemId, {
           item: card.item,
           questId: quest.id,
           questName: quest.name,
           cardId: card.id,
+          dayCode: isCalendar ? calendarDayCode(index) : "",
         });
       }
-    }
+    });
   }
   return byId;
 }

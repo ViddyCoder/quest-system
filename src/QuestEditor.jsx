@@ -19,7 +19,7 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { LLM_ENABLED } from "./features";
-import { displayStopLabel, isCalendarQuest } from "./calendar";
+import { displayStopLabel, formatDayCode, isCalendarQuest } from "./calendar";
 import { getClaudeModel, subscribeClaude } from "./llm/claude";
 import { requestTask } from "./llm/requestTask";
 import { OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
@@ -919,11 +919,20 @@ export default function QuestEditor({
 
   // A stop's details, read-only: shown in the current stop panel and in each route list row.
   // Top row: item on the left, setting on the right. Bottom row: blocker and notes.
+  // Foreign items from the Calendar quest add their day codes after the position.
   function renderStopSummary(card, position) {
     const notes = card.notes?.trim();
+    const dayCodes = card.parts
+      .filter((part) => part !== OWN_ITEM)
+      .map((part) => itemsById.get(part)?.dayCode)
+      .filter(Boolean)
+      .map(formatDayCode);
     return (
       <div className="summary-main">
-        <span className="summary-position">{position}</span>
+        <span className="summary-position">
+          {position}
+          {dayCodes.length > 0 && ` - Day ${dayCodes.join(", ")}`}
+        </span>
         <div className="summary-fields">
           {/* A stop with foreign items shows its compound item in place of its own item. */}
           <div>

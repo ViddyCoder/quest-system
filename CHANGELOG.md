@@ -17,6 +17,8 @@ with `npm version <x.y.z> --no-git-tag-version` and add a matching section below
   digit (October is 0, November 1, December 2), and the last two are the day of the month, plus
   50 in November and December. For example, January 5 is 105 and November 5 is 155. The app shows
   the code with a dot after the month digit (1.05, 1.55); the file stores it without one.
+- A stop that uses an item from the Calendar quest as a foreign item shows that day's code after
+  its position in the stop summary, for example "STOP 07 · 1.05".
 
 ## [1.2.1] - 2026-12-08
 
