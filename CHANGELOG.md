@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
-## [Unreleased]
+## [1.4.4] - 2026-12-08
 
 ### Changed
 
