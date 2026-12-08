@@ -184,6 +184,7 @@ export default function QuestEditor({
   const [inlineEditing, setInlineEditing] = useState(false);
   const [, setMeasureVersion] = useState(0);
   const listRef = useRef(null);
+  const pendingScrollIndexRef = useRef(null);
   const cardHeightsRef = useRef(new Map()); // card id -> measured height
   const cardRefCallbacksRef = useRef(new Map()); // card id -> stable ref callback
   const observedCardsRef = useRef(new Map()); // card id -> observed element
@@ -658,9 +659,9 @@ export default function QuestEditor({
     updatedCards.splice(index + 1, 0, ...insertedCards);
 
     setCards(updatedCards);
-    setActiveStopIndex((current) =>
-      current < 0 ? 0 : current > index ? current + insertedCards.length : current,
-    );
+    // The first new stop becomes current; the list scrolls to it once it has been laid out.
+    setActiveStopIndex(index + 1);
+    pendingScrollIndexRef.current = index + 1;
     setInsertAfterId("");
     setNewItemInput("");
   }
@@ -820,7 +821,8 @@ export default function QuestEditor({
     return callback;
   }
 
-  function scrollListToStop(index, { alignTop = false } = {}) {
+  // `sync: false` is for effects, where flushSync is not allowed.
+  function scrollListToStop(index, { alignTop = false, sync = true } = {}) {
     const list = listRef.current;
     if (!list || index < 0 || index >= cards.length) {
       return;
@@ -831,9 +833,22 @@ export default function QuestEditor({
     const inView = top >= list.scrollTop && bottom <= list.scrollTop + list.clientHeight;
     if (alignTop || !inView) {
       list.scrollTop = top;
-      flushSync(() => setListScrollTop(list.scrollTop));
+      if (sync) {
+        flushSync(() => setListScrollTop(list.scrollTop));
+      } else {
+        setListScrollTop(list.scrollTop);
+      }
     }
   }
+
+  // Scrolls to a stop that was just inserted, once this render has laid it out.
+  useLayoutEffect(() => {
+    const index = pendingScrollIndexRef.current;
+    if (index !== null && index < cards.length) {
+      pendingScrollIndexRef.current = null;
+      scrollListToStop(index, { sync: false });
+    }
+  });
 
   // Open the list at the remembered stop.
   useLayoutEffect(() => {

@@ -14,6 +14,8 @@ with `npm version <x.y.z> --no-git-tag-version` and add a matching section below
 - Stops in a quest file are ordered by their row in the route table. The Stop number is now only
   a label, rewritten on save, so reordering by hand means moving rows. Rows with a blank or
   non-numeric Stop cell are no longer dropped.
+- After inserting items, the first new stop becomes the current stop, and the route list scrolls
+  to it.
 
 ## [1.2.0] - 2026-12-07
 
