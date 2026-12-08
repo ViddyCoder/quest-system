@@ -198,6 +198,7 @@ When you recall the stop, the borrowed item calls up its day, and the day calls 
 A quest of type **Events** is a list of things that happen on particular dates: birthdays, appointments, deadlines. It works like any other quest, but each stop also has a **date**, picked from a calendar in its editing card.
 
 - **The day's item is linked for you.** When you set a stop's date, the stop takes the item for that day from the first Calendar quest as a foreign item. Its own item is left alone. Like any foreign item, it also moves the stop to the same cell of its map as that day's stop on the Calendar's map. Changing the date swaps the old day's item for the new one. If there is no Calendar quest yet, only the date is set.
+- **Inserting asks for a date.** The new stop gets that date (and its day's item) and goes in its place by date; give it its own item afterwards.
 - **Stops stay in date order.** Setting or changing a date moves the stop to its place, and its foreign items move with it. Stops without a date wait at the end.
 - **The stop shows its full date**, for example *2026/1/3 Sat*.
 

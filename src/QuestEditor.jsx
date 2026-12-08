@@ -499,17 +499,47 @@ export default function QuestEditor({
     document.getElementById(`item-${activeStop.id}`)?.focus({ preventScroll: true });
   }
 
-  // Sets an Events stop's date. The stop links the item of that day in the first Calendar quest as
-  // a foreign item, in place of the previous date's item, takes the setting in the same grid cell
-  // as that day's stop, and moves to its place by date. With no
-  // Calendar quest (or no stop for that day in it), only the date changes.
-  function handleDateChange(card, value) {
+  // A date input's value as a stop date: "" when cleared, null while it isn't a full date yet
+  // (the input passes through years like 0002 while one is typed).
+  function dateFromInput(value) {
     const date = parseEventDate(value);
-    // A date input passes through years like 0002 while one is typed: wait for the full year.
-    if ((value && (!date || Number(date.slice(0, 4)) < 1000)) || date === card.date) {
+    if (!value) {
+      return "";
+    }
+    return date && Number(date.slice(0, 4)) >= 1000 ? date : null;
+  }
+
+  // Sets an Events stop's date and moves the stop to its place by date (see datedChanges). The
+  // navigator (and the editor, if open) follows it.
+  function handleDateChange(card, value) {
+    const date = dateFromInput(value);
+    if (date === null || date === card.date) {
       return;
     }
 
+    const { updateParts, ...changes } = datedChanges(card, date);
+    const sorted = (current) =>
+      sortByDate(
+        current.map((currentCard) =>
+          currentCard.id === card.id
+            ? { ...currentCard, ...changes, parts: updateParts(currentCard.parts) }
+            : currentCard,
+        ),
+      );
+
+    setCards(sorted);
+    if (cards[activeStopIndex]?.id === card.id) {
+      const index = sorted(cards).findIndex((currentCard) => currentCard.id === card.id);
+      setActiveStopIndex(index);
+      pendingScrollIndexRef.current = index;
+    }
+  }
+
+  // The changes for giving an Events stop a date. The stop links the item of that day in the first
+  // Calendar quest as a foreign item, in place of the previous date's item, and takes the setting
+  // in the same grid cell as that day's stop. With no Calendar quest (or no stop for that day in
+  // it), only the date changes. Returns { date, setting?, updateParts(parts) }.
+  function datedChanges(card, date) {
     const calendar = firstCalendarQuest(allQuests);
     const dayCard = (forDate) =>
       forDate ? calendar?.cards[calendarDayIndex(forDate)] : undefined;
@@ -531,27 +561,7 @@ export default function QuestEditor({
       const position = oldPosition >= 0 ? oldPosition : kept.length;
       return [...kept.slice(0, position), newItemId, ...kept.slice(position)];
     };
-    const sorted = (current) =>
-      sortByDate(
-        current.map((currentCard) =>
-          currentCard.id === card.id
-            ? {
-                ...currentCard,
-                date,
-                parts: updateParts(currentCard.parts),
-                ...(setting && { setting }),
-              }
-            : currentCard,
-        ),
-      );
-
-    setCards(sorted);
-    // The navigator (and the editor, if open) follows the stop to its new place.
-    if (cards[activeStopIndex]?.id === card.id) {
-      const index = sorted(cards).findIndex((currentCard) => currentCard.id === card.id);
-      setActiveStopIndex(index);
-      pendingScrollIndexRef.current = index;
-    }
+    return { date, ...(setting && { setting }), updateParts };
   }
 
   // Renaming an item keeps every blocker as written; regenerate or edit them by hand if needed.
@@ -747,6 +757,29 @@ export default function QuestEditor({
     updateCard(card.id, { blocker: card.blockerUndo ?? "", blockerUndo: null });
   }
 
+  // In an Events quest the insert form asks for a date: the new stop has that date (with its
+  // Calendar item and setting, see datedChanges) and an empty item, takes its place by date, and
+  // becomes current.
+  function handleInsertEvent(event) {
+    event.preventDefault();
+    const date = dateFromInput(newItemInput);
+    if (!date) {
+      return;
+    }
+
+    const [newCard] = toCards([{ item: "" }]);
+    const { updateParts, ...changes } = datedChanges(newCard, date);
+    const dated = { ...newCard, ...changes, parts: updateParts(newCard.parts) };
+    const updatedCards = sortByDate([...cards, dated]);
+    const newIndex = updatedCards.indexOf(dated);
+
+    setCards(updatedCards);
+    setActiveStopIndex(newIndex);
+    pendingScrollIndexRef.current = newIndex;
+    setInsertAfterId("");
+    setNewItemInput("");
+  }
+
   function handleInsertItem(event, index) {
     event.preventDefault();
     const items = newItemInput
@@ -775,7 +808,8 @@ export default function QuestEditor({
   // stop's may come only from its date's Calendar item), or a date.
   function canInsertAfter(card) {
     return (
-      Boolean(card && (compoundItem(card, itemsById) || card.date)) &&
+      // In an Events quest the new stop goes in by date, so the stop it opens from can be empty.
+      Boolean(card && (isEvents || compoundItem(card, itemsById) || card.date)) &&
       !(insertAfterId && insertAfterId !== card.id) &&
       !cards.some(
         (currentCard) =>
@@ -798,6 +832,9 @@ export default function QuestEditor({
 
   // The form for new stops, after the stop at `index` (-1 inserts before the first stop).
   function renderInsertForm(formId, label, index) {
+    if (isEvents) {
+      return renderInsertEventForm(formId);
+    }
     return (
       <form
         autoComplete="off"
@@ -832,6 +869,48 @@ export default function QuestEditor({
         </div>
         <p className="insert-hint" id={`new-item-hint-${formId}`}>
           Separate items with commas to add several stops in order.
+        </p>
+      </form>
+    );
+  }
+
+  // The Events version of the insert form: a date for one new stop, which goes in by date
+  // wherever the form was opened.
+  function renderInsertEventForm(formId) {
+    return (
+      <form autoComplete="off" className="insert-form" onSubmit={handleInsertEvent}>
+        <label htmlFor={`new-item-${formId}`}>Date of the new event</label>
+        <div className="insert-form-row">
+          <input
+            id={`new-item-${formId}`}
+            type="date"
+            value={newItemInput}
+            onChange={(event) => setNewItemInput(event.target.value)}
+            aria-describedby={`new-item-hint-${formId}`}
+            autoFocus
+            required
+          />
+          <button
+            className="insert-confirm"
+            type="submit"
+            disabled={!dateFromInput(newItemInput)}
+          >
+            Insert
+          </button>
+          <button
+            className="secondary-button insert-cancel"
+            type="button"
+            onClick={() => {
+              setInsertAfterId("");
+              setNewItemInput("");
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+        <p className="insert-hint" id={`new-item-hint-${formId}`}>
+          The new stop takes its place by date
+          {firstCalendarQuest(allQuests) ? ", with that day's Calendar item" : ""}.
         </p>
       </form>
     );
