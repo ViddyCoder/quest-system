@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck,
   faChevronDown,
+  faCircleQuestion,
   faCloud,
   faFileCirclePlus,
   faFileExport,
@@ -52,6 +53,7 @@ import {
   subscribeClaude,
 } from "./llm/claude";
 import AppFooter from "./AppFooter";
+import GuideDialog from "./GuideDialog";
 
 const STORAGE_KEY = "quest-system:quest";
 // Where the remembered api.key file handle is stored (see fileSync.js); never the key itself.
@@ -193,6 +195,8 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState({ kind: "idle", text: "" });
   // The file controls start collapsed and open by themselves when something needs attention.
   const [fileControlsOpen, setFileControlsOpen] = useState(false);
+  // The "?" next to the title opens the guide to the Quest System (src/quest-system.md).
+  const [guideOpen, setGuideOpen] = useState(false);
   const syncHandleRef = useRef(null);
   const syncingRef = useRef(false);
   const syncAgainRef = useRef(false);
@@ -947,9 +951,22 @@ export default function App() {
 
         <header className="page-header">
           <div>
-            <p className="eyebrow">The Quest System</p>
+            <p className="eyebrow page-title">
+              The Quest System
+              <button
+                className="guide-button"
+                type="button"
+                aria-label="How the Quest System works"
+                title="How the Quest System works"
+                aria-haspopup="dialog"
+                onClick={() => setGuideOpen(true)}
+              >
+                <FontAwesomeIcon icon={faCircleQuestion} />
+              </button>
+            </p>
           </div>
         </header>
+        <GuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
 
         <nav className="quest-tabs" aria-label="Quests">
           {quests.map((quest) => {

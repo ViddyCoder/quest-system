@@ -132,6 +132,156 @@ button:disabled {
   text-transform: uppercase;
 }
 
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The "?" next to the title that opens the guide. */
+.guide-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #8a9a78;
+  background: transparent;
+  font-size: 0.95rem;
+}
+
+.guide-button:hover {
+  color: #526844;
+  background: #e6ebdf;
+}
+
+.guide-button:focus-visible {
+  outline: 3px solid rgba(95, 121, 67, 0.25);
+}
+
+/* The guide: src/quest-system.md rendered in a modal (src/GuideDialog.jsx). The dialog has no
+   padding so that only backdrop clicks land on it; .guide-body pads and scrolls. */
+.guide-dialog {
+  width: min(760px, calc(100% - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid #d5d9cd;
+  border-radius: 16px;
+  color: #252b25;
+  background: #fbfcf7;
+  box-shadow: 0 24px 64px rgba(49, 58, 40, 0.25);
+}
+
+.guide-dialog::backdrop {
+  background: rgba(37, 43, 37, 0.45);
+}
+
+.guide-body {
+  position: relative;
+  max-height: calc(100vh - 50px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 32px 32px;
+}
+
+.guide-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  margin: -12px -16px 0 12px;
+  background: #fbfcf7;
+}
+
+.guide-loading {
+  margin: 0;
+  color: #77806d;
+}
+
+.guide-content {
+  color: #34402c;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.guide-content h1,
+.guide-content h2,
+.guide-content h3 {
+  color: #252b25;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.guide-content h1 {
+  margin: 0 0 4px;
+  font-size: 1.9rem;
+}
+
+.guide-content h2 {
+  margin: 28px 0 8px;
+  font-size: 1.35rem;
+}
+
+.guide-content h3 {
+  margin: 20px 0 6px;
+  font-size: 1.08rem;
+}
+
+.guide-content p,
+.guide-content ul,
+.guide-content ol {
+  margin: 0 0 12px;
+}
+
+.guide-content li + li {
+  margin-top: 4px;
+}
+
+.guide-content hr {
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid #dce1d4;
+}
+
+.guide-content blockquote {
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border-left: 3px solid #9aab89;
+  border-radius: 0 8px 8px 0;
+  color: #526844;
+  background: #eef2e8;
+}
+
+.guide-content blockquote p {
+  margin: 0;
+}
+
+.guide-content pre {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: #eef0e9;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.guide-content code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+}
+
+@media (max-width: 640px) {
+  .guide-body {
+    padding: 22px 18px 24px;
+  }
+
+  .guide-close {
+    margin-right: -6px;
+  }
+}
+
 h1,
 h2,
 h3,
