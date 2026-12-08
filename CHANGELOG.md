@@ -7,20 +7,22 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-08
 
 ### Added
 
 - Quest types: a Type dropdown in the open quest card offers Blockers (the default, an ordinary
   quest), Calendar and Events. The type is saved as a `Type:` line under the quest's heading.
-- Events quests: each stop's editing card has a date picker. Setting a date links that day's item
-  from the first Calendar quest as a foreign item (replacing the previous date's item), without
-  changing the stop's own item, and moves the stop to the same grid cell as that day's stop. Stops are kept sorted by date, undated stops last, and show the
-  full date in their summary, for example "2026/1/3 Sat". Dates are saved as yyyy/mm/dd in the
-  Stop column. Inserting in an Events quest asks for a date instead of item names, and adds one
-  stop with that date in its place by date. Stops added by editing the file by hand are linked
-  to their day's Calendar item when the file loads, and take that day's grid cell if their
-  Setting is empty.
+- Events quests:
+  - Each stop's editing card has a date picker. Setting a date links that day's item from the
+    first Calendar quest as a foreign item (replacing the previous date's item), without changing
+    the stop's own item, and moves the stop to the same grid cell as that day's stop.
+  - Stops are kept sorted by date, undated stops last, and show the full date in their summary,
+    for example "2026/1/3 Sat". Dates are saved as yyyy/mm/dd in the Stop column.
+  - Inserting asks for a date instead of item names, and adds one stop with that date in its place
+    by date.
+  - Stops added by editing the file by hand are linked to their day's Calendar item when the file
+    loads, and take that day's grid cell if their Setting is empty.
 - The guide explains quest types and the Events quest.
 
 ### Changed
