@@ -10,6 +10,8 @@
 //   ## Route
 //   | Stop | Item | Setting | Blocker | Notes | Foreign | Id |
 //
+// Stops are ordered by their row in the table. The Stop number is a label for readers: it is
+// written on save but ignored on load, so reordering by hand means moving rows.
 // Id: a globally unique id given to a stop's item once another stop (in any quest) links to it;
 // empty otherwise. Foreign: the ids of items from other stops that this stop combines with its
 // own item, in order, with "*" marking where its own item goes (e.g. "*, i-3k9x0q2m7a").
@@ -130,41 +132,40 @@ export function parseParts(value) {
   return parts;
 }
 
+const isHeaderRow = (cells) => cells[0]?.toLowerCase() === "stop";
+const isDividerRow = (cells) => cells.every((cell) => /^:?-+:?$/.test(cell));
+
 function parseRoute(lines, settings) {
   const rows = lines.map(parseMarkdownRow).filter((cells) => cells.length >= 2);
   const columns = routeColumns(rows);
   const cell = (cells, name) => (columns[name] >= 0 ? cells[columns[name]] || "" : "");
 
+  // Stops are in row order; the Stop column is only a label, rewritten on every save. Every row
+  // after the header is a stop, even with an empty item or Stop cell, so reloading never drops a
+  // stop (or its blocker) whose item was being retyped. Only the divider and blank rows are skipped.
+  const headerIndex = rows.findIndex(isHeaderRow);
   const stops = rows
-    // Every numbered row is a stop, even with an empty item, so reloading never drops a stop
-    // (or its blocker) whose item was being retyped.
-    .filter((cells) => /^\d+$/.test(cell(cells, "stop")))
+    .slice(headerIndex + 1)
+    .filter((cells) => !isDividerRow(cells) && cells.some((value) => value))
     .map((cells) => ({
-      order: Number(cell(cells, "stop")),
       item: unescapeMarkdownCell(cell(cells, "item")),
       setting: unescapeMarkdownCell(cell(cells, "setting")),
       blocker: unescapeMarkdownCell(cell(cells, "blocker")),
       notes: unescapeMarkdownCell(cell(cells, "notes")),
       parts: parseParts(cell(cells, "foreign")),
       itemId: cell(cells, "id").trim(),
-    }))
-    .sort((first, second) => first.order - second.order);
+    }));
 
-  const unknown = stops.find((stop) => stop.setting && !settings.includes(stop.setting));
-  if (unknown) {
+  const unknownIndex = stops.findIndex(
+    (stop) => stop.setting && !settings.includes(stop.setting),
+  );
+  if (unknownIndex >= 0) {
     throw new Error(
-      `Stop ${unknown.order} uses the setting "${unknown.setting}", which is not on the map.`,
+      `Stop ${unknownIndex + 1} uses the setting "${stops[unknownIndex].setting}", which is not on the map.`,
     );
   }
 
-  return stops.map(({ item, setting, blocker, notes, parts, itemId }) => ({
-    item,
-    setting,
-    blocker,
-    notes,
-    parts,
-    itemId,
-  }));
+  return stops;
 }
 
 // The optional "Description:" line between the quest's heading and its first "##" section.

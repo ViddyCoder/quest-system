@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [Unreleased]
+
+### Changed
+
+- Stops in a quest file are ordered by their row in the route table. The Stop number is now only
+  a label, rewritten on save, so reordering by hand means moving rows. Rows with a blank or
+  non-numeric Stop cell are no longer dropped.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added
