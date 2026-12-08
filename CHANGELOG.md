@@ -7,6 +7,17 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [Unreleased]
+
+### Added
+
+- Calendar quest: a quest named "Calendar" holds one stop per day of the year (366, with
+  February 29), in date order. Each stop is labeled by a 3-digit day code instead of its index,
+  both in the app and in the Stop column of the saved file. The first digit is the month's last
+  digit (October is 0, November 1, December 2), and the last two are the day of the month, plus
+  50 in November and December. For example, January 5 is 105 and November 5 is 155. The app shows
+  the code with a dot after the month digit (1.05, 1.55); the file stores it without one.
+
 ## [1.2.1] - 2026-12-08
 
 ### Changed
