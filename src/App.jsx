@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck,
+  faChevronDown,
   faCloud,
   faFileCirclePlus,
   faFileExport,
@@ -14,6 +15,7 @@ import {
   faPlus,
   faRotate,
   faTrashCan,
+  faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 import defaultQuestMarkdown from "../sample-quest.md?raw";
 import {
@@ -189,6 +191,8 @@ export default function App() {
   const [syncHandle, setSyncHandle] = useState(null);
   // kind: idle | synced | loaded | waiting | needs-permission | conflict | error
   const [syncStatus, setSyncStatus] = useState({ kind: "idle", text: "" });
+  // The file controls start collapsed and open by themselves when something needs attention.
+  const [fileControlsOpen, setFileControlsOpen] = useState(false);
   const syncHandleRef = useRef(null);
   const syncingRef = useRef(false);
   const syncAgainRef = useRef(false);
@@ -685,6 +689,31 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A sync conflict, lost file access, a sync error, or an error shown in the file controls.
+  const fileIssue =
+    ["conflict", "needs-permission", "error"].includes(syncStatus.kind) ||
+    Boolean(fileError) ||
+    Boolean(claudeError);
+  useEffect(() => {
+    if (fileIssue) {
+      setFileControlsOpen(true);
+    }
+  }, [fileIssue]);
+
+  // One line for the collapsed bar: an issue first, then what is connected.
+  const fileControlsSummary = fileIssue
+    ? syncStatus.kind === "conflict"
+      ? "The quest file and this browser both changed"
+      : syncStatus.kind === "needs-permission"
+        ? "Access to the quest file was lost"
+        : "Something went wrong with a file"
+    : [
+        syncHandle ? `Syncing with ${syncHandle.name}` : "Saved in this browser",
+        claudeModel && "Claude connected",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
   const fileControls = (
     <>
       <div className="load-controls">
@@ -891,8 +920,29 @@ export default function App() {
   return (
     <main className="app">
       <div className="workspace">
-        <section className="file-controls" aria-label="Import, export and file sync">
-          {fileControls}
+        <section
+          className={`file-controls${fileControlsOpen ? " is-open" : ""}${fileIssue ? " has-issue" : ""}`}
+          aria-label="Import, export and file sync"
+        >
+          <button
+            className="file-controls-toggle"
+            type="button"
+            aria-expanded={fileControlsOpen}
+            aria-controls="file-controls-body"
+            onClick={() => setFileControlsOpen((open) => !open)}
+          >
+            <span className="file-controls-title">Files &amp; connections</span>
+            <span className="file-controls-summary">
+              {fileIssue && <FontAwesomeIcon icon={faTriangleExclamation} />}
+              {fileControlsSummary}
+            </span>
+            <FontAwesomeIcon className="file-controls-chevron" icon={faChevronDown} />
+          </button>
+          {fileControlsOpen && (
+            <div className="file-controls-body" id="file-controls-body">
+              {fileControls}
+            </div>
+          )}
         </section>
 
         <header className="page-header">

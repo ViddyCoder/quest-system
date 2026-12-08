@@ -772,8 +772,73 @@ h1 {
 
 .file-controls {
   margin-bottom: 22px;
-  padding-bottom: 16px;
+  padding-bottom: 10px;
   border-bottom: 1px solid #dfe3d8;
+}
+
+/* The collapsed bar: title, a one-line summary and a chevron. */
+.file-controls-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+}
+
+.file-controls-title {
+  flex: none;
+  color: #77806d;
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.file-controls-summary {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: #828a7b;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-controls.has-issue .file-controls-summary {
+  color: #9a3e34;
+  font-weight: 700;
+}
+
+.file-controls-chevron {
+  flex: none;
+  color: #828a7b;
+  font-size: 0.75rem;
+  transition: transform 0.15s;
+}
+
+.file-controls.is-open .file-controls-chevron {
+  transform: rotate(180deg);
+}
+
+.file-controls-toggle:hover .file-controls-chevron {
+  color: #526844;
+}
+
+.file-controls-toggle:focus-visible {
+  outline: 3px solid rgba(95, 121, 67, 0.16);
+  border-radius: 6px;
+}
+
+.file-controls-body {
+  padding-top: 8px;
 }
 
 .load-controls {
