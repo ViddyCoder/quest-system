@@ -1592,6 +1592,37 @@ h1 {
   font-size: 0.75rem;
 }
 
+/* "Cleared by:" and the next stop's item, editable from this stop's blocker. */
+.cleared-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.cleared-by label {
+  flex: none;
+  color: #6e7667;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cleared-by input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid #d5dacd;
+  border-radius: 7px;
+  color: #414a3b;
+  background: #fff;
+  font-size: 0.84rem;
+}
+
+.cleared-by input:focus {
+  outline: 0;
+  border-color: #758d61;
+}
+
 .notes-label {
   display: flex;
   align-items: baseline;

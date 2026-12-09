@@ -1698,9 +1698,23 @@ export default function QuestEditor({
                 disabled={card.blockerLoading}
                 rows={3}
               />
-              <small>
-                Cleared by next item: <strong>{nextItemName || "—"}</strong>
-              </small>
+              {/* The next stop's own item, editable here: it is what clears this blocker. */}
+              <div className="cleared-by">
+                <label htmlFor={`next-item-${card.id}`}>Cleared by:</label>
+                <input
+                  autoComplete="off"
+                  id={`next-item-${card.id}`}
+                  value={nextCard.item}
+                  onChange={(event) => handleItemChange(nextCard.id, event.target.value)}
+                  placeholder={`Item for ${positionWord.toLowerCase()} ${labelOf((index + 1) % cards.length)}`}
+                  disabled={nextCard.itemLoading}
+                />
+              </div>
+              {hasForeignItems(nextCard) && (
+                <small>
+                  With its foreign items: <strong>{nextItemName || "—"}</strong>
+                </small>
+              )}
             </div>
             {card.blockerError && (
               <p className="inline-error" role="alert">
