@@ -7,13 +7,14 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
-## [Unreleased]
+## [1.4.6] - 2026-12-08
 
 ### Added
 
 - The editing card has a "Cleared by:" field under the blocker for the next stop's item, so the
   item that clears the blocker can be written or changed without leaving the current stop. When
   the next stop has foreign items, its compound name is shown below the field.
+- Update the blocker generator to be more memorable.
 
 ## [1.4.5] - 2026-12-08
 

@@ -180,7 +180,7 @@ const TASKS = {
       system:
         "Write a two-sentence lock-and-key puzzle premise, in the style of an adventure-game objective hint. Sentence 1 names a setting, a goal (itemA), and an obstacle that can be cleared by itemB. Sentence 2 starts with 'You need' and names itemB, says what it does that matters here, and says what it will do to get past the obstacle. Use second person and present tense. " +
         "Reply under 30 words in total. " +
-        "Reply with only that situation as plain text: no title, no preamble, no explanation and no formatting.",
+        "The more ridiculous the situation is, the better: itemA is available but due to arbitrary preferences, it must be changed or conveyed with itemB. itemA is guarded by someone who makes unreasonable demands for itemB. itemA is blocked by a task that requires itemB to complete. itemA demands itemB to be used in a specific way.",
       user: `itemA: ${item}\nitemB: ${nextItem}\nSetting: ${setting}`,
       maxTokens: 3000,
     }),
