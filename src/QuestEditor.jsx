@@ -533,6 +533,22 @@ export default function QuestEditor({
     scrollListToStop(index);
   }
 
+  // The pencil on the route list's current stop: opens the editing card (if it is closed),
+  // and scrolls up to it. Nothing is focused, so no keyboard pops up on touch screens.
+  function handleEditFromList(index) {
+    flushSync(() => {
+      if (index !== activeStopIndex) {
+        setInsertAfterId("");
+        setActiveStopIndex(index);
+      }
+      setInlineEditing(true);
+    });
+    const card = cards[index];
+    document
+      .getElementById(`stop-${card.id}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function handleEditActiveStop() {
     if (inlineEditing) {
       setInlineEditing(false);
@@ -543,8 +559,8 @@ export default function QuestEditor({
       return;
     }
 
-    flushSync(() => setInlineEditing(true));
-    document.getElementById(`item-${activeStop.id}`)?.focus({ preventScroll: true });
+    // Opens without focusing a field; the stop is read before it is changed.
+    setInlineEditing(true);
   }
 
   // A date input's value as a stop date: "" when cleared, null while it isn't a full date yet
@@ -2444,6 +2460,18 @@ export default function QuestEditor({
                       onClick={() => goToStop(index)}
                     />
                     {renderStopSummary(card, positionText(index))}
+                    {/* Shown on the stop that was clicked: edit it in the card above. */}
+                    {index === activeStopIndex && (
+                      <button
+                        className="route-stop-edit"
+                        type="button"
+                        aria-label={`Edit ${positionWord.toLowerCase()} ${labelOf(index)}`}
+                        title="Edit this stop"
+                        onClick={() => handleEditFromList(index)}
+                      >
+                        <FontAwesomeIcon icon={faPen} />
+                      </button>
+                    )}
                   </div>
                 </div>
               );

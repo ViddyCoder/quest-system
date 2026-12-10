@@ -7,6 +7,18 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.4.9] - 2026-12-09
+
+### Added
+
+- Clicking a stop in the route list shows a pencil button on it. The pencil opens the editing
+  card for that stop and scrolls up to it.
+
+### Changed
+
+- Opening the editing card with Edit (or the pencil) no longer puts the cursor in the item
+  field. Inserting stops still does.
+
 ## [1.4.8] - 2026-12-09
 
 ### Added

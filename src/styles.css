@@ -1239,6 +1239,44 @@ h1 {
   background: transparent;
 }
 
+/* The pencil on the current stop, above the row's select button. */
+.route-stop-edit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #b9c3ad;
+  border-radius: 8px;
+  background: #fff;
+  color: #526844;
+  box-shadow: 0 2px 6px rgba(40, 50, 30, 0.15);
+  cursor: pointer;
+  animation: route-stop-edit-in 120ms ease-out;
+}
+
+.route-stop-edit:hover {
+  border-color: #526844;
+  background: #526844;
+  color: #fff;
+}
+
+.route-stop-edit:focus-visible {
+  outline: 2px solid #526844;
+  outline-offset: 2px;
+}
+
+@keyframes route-stop-edit-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
 .route-stop-select:focus-visible {
   outline: 2px solid #526844;
   outline-offset: 2px;
