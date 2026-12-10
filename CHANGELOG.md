@@ -7,12 +7,16 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
-## [Unreleased]
+## [1.4.7] - 2026-12-09
 
 ### Added
 
 - The navigator's editing card stays open across reloads. Whether it is open is remembered for
   each quest, alongside the current stop.
+- The route list keeps its scroll position across reloads, for each quest. A quest with no saved
+  position opens the list at its current stop, as before.
+- With the editing card open, the route navigator also appears below it, so moving to the next
+  stop after an edit doesn't need a scroll back up.
 
 ## [1.4.6] - 2026-12-08
 

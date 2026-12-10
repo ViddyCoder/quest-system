@@ -85,6 +85,20 @@ function readInlineEditing() {
   }
 }
 
+// The route list's scroll position for each quest, by quest name: { [name]: { row, offset } },
+// the row at the top of the list (in display order) and how far into it the list is scrolled.
+// Stored by row rather than pixels, because rows off screen use estimated heights.
+const ROUTE_SCROLL_KEY = "quest-system:route-scroll";
+
+function readRouteScroll() {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(ROUTE_SCROLL_KEY) || "{}");
+    return stored && typeof stored === "object" ? stored : {};
+  } catch {
+    return {};
+  }
+}
+
 function loadActiveStop(quest) {
   const index = readActiveStops()[quest.name];
   return Number.isInteger(index) && index >= 0 && index < quest.cards.length ? index : 0;
@@ -250,6 +264,8 @@ export default function QuestEditor({
   const [, setMeasureVersion] = useState(0);
   const listRef = useRef(null);
   const pendingScrollIndexRef = useRef(null);
+  const saveScrollTimerRef = useRef(0);
+  const saveScrollRef = useRef(() => {});
   const cardHeightsRef = useRef(new Map()); // card id -> measured height
   const cardRefCallbacksRef = useRef(new Map()); // card id -> stable ref callback
   const observedCardsRef = useRef(new Map()); // card id -> observed element
@@ -1114,12 +1130,62 @@ export default function QuestEditor({
     }
   });
 
-  // Open the list at the remembered stop.
+  // Remember the list's scroll position, as the top row and the distance into it.
+  saveScrollRef.current = () => {
+    const list = listRef.current;
+    if (!list || cards.length === 0) {
+      return;
+    }
+    const row = rowAt(list.scrollTop);
+    const offset = Math.max(0, Math.round(list.scrollTop - rowOffsets[row]));
+    try {
+      window.localStorage.setItem(
+        ROUTE_SCROLL_KEY,
+        JSON.stringify({ ...readRouteScroll(), [quest.name]: { row, offset } }),
+      );
+    } catch {
+      // Remembering the position is optional; ignore storage failures.
+    }
+  };
+
+  function handleListScroll(event) {
+    setListScrollTop(event.currentTarget.scrollTop);
+    window.clearTimeout(saveScrollTimerRef.current);
+    saveScrollTimerRef.current = window.setTimeout(() => saveScrollRef.current(), 150);
+  }
+
+  // Save a scroll the timer has not written yet when the page goes away.
+  useEffect(() => {
+    const flush = () => {
+      if (saveScrollTimerRef.current) {
+        window.clearTimeout(saveScrollTimerRef.current);
+        saveScrollTimerRef.current = 0;
+        saveScrollRef.current();
+      }
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+
+  // Open the list where it was last scrolled, or else at the remembered stop.
   useLayoutEffect(() => {
     const list = listRef.current;
-    const position = displayPosition[activeStopIndex] ?? 0;
-    if (list && position > 0) {
-      list.scrollTop = position * (estimatedCardHeight + CARD_GAP);
+    if (!list || cards.length === 0) {
+      return;
+    }
+    const saved = readRouteScroll()[quest.name];
+    let top = 0;
+    if (saved && Number.isInteger(saved.row) && saved.row >= 0 && saved.row < cards.length) {
+      const rowHeight = cardHeight(cards[displayOrder[saved.row]]);
+      top = rowOffsets[saved.row] + Math.min(Math.max(0, Number(saved.offset) || 0), rowHeight);
+    } else {
+      top = cardOffsets[activeStopIndex] ?? 0;
+    }
+    if (top > 0) {
+      list.scrollTop = top;
       setListScrollTop(list.scrollTop);
     }
     // Only on mount; later moves go through goToStop.
@@ -1792,6 +1858,79 @@ export default function QuestEditor({
     );
   }
 
+  // The navigation buttons. With the editing card open they also show below it, so the next
+  // stop is one click away after editing this one.
+  function renderNavigator(label, below = false) {
+    return (
+      <section
+        className={`route-navigator${below ? " is-below-editor" : ""}`}
+        aria-label={label}
+      >
+        <div className="route-navigation-buttons">
+          <button
+            className="navigation-button"
+            type="button"
+            disabled={!activeStop || activeStopIndex === 0}
+            onClick={() => goToStop(0)}
+          >
+            <FontAwesomeIcon icon={faBackwardFast} />
+            First
+          </button>
+          <button
+            className="navigation-button"
+            type="button"
+            disabled={cards.length < 2}
+            onClick={() =>
+              goToStop((activeStopIndex - 1 + cards.length) % cards.length)
+            }
+          >
+            <FontAwesomeIcon icon={faChevronLeft} />
+            Previous
+          </button>
+          <button
+            className="navigation-button navigation-next"
+            type="button"
+            disabled={cards.length < 2}
+            onClick={() => goToStop((activeStopIndex + 1) % cards.length)}
+          >
+            Next
+            <FontAwesomeIcon icon={faChevronRight} />
+          </button>
+          <button
+            className="navigation-button"
+            type="button"
+            disabled={!activeStop || activeStopIndex === cards.length - 1}
+            onClick={() => goToStop(cards.length - 1)}
+          >
+            Last
+            <FontAwesomeIcon icon={faForwardFast} />
+          </button>
+          <button
+            className="navigation-button"
+            type="button"
+            disabled={!activeStop}
+            aria-expanded={Boolean(inlineEditId)}
+            onClick={handleEditActiveStop}
+          >
+            <FontAwesomeIcon icon={inlineEditId ? faCheck : faPen} />
+            {inlineEditId ? "Done" : "Edit"}
+          </button>
+          {/* Like the editing card's "Insert item after", for the current stop. */}
+          <button
+            className="navigation-button"
+            type="button"
+            disabled={!canInsertAfter(activeStop)}
+            aria-expanded={Boolean(activeStop) && insertAfterId === activeStop.id}
+            onClick={() => toggleInsertAfter(activeStop.id)}
+          >
+            <FontAwesomeIcon icon={faPlus} />
+            Insert
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <>
       <section
@@ -2097,69 +2236,7 @@ export default function QuestEditor({
         );
       })()}
 
-      <section className="route-navigator" aria-label="Route navigation">
-        <div className="route-navigation-buttons">
-          <button
-            className="navigation-button"
-            type="button"
-            disabled={!activeStop || activeStopIndex === 0}
-            onClick={() => goToStop(0)}
-          >
-            <FontAwesomeIcon icon={faBackwardFast} />
-            First
-          </button>
-          <button
-            className="navigation-button"
-            type="button"
-            disabled={cards.length < 2}
-            onClick={() =>
-              goToStop((activeStopIndex - 1 + cards.length) % cards.length)
-            }
-          >
-            <FontAwesomeIcon icon={faChevronLeft} />
-            Previous
-          </button>
-          <button
-            className="navigation-button navigation-next"
-            type="button"
-            disabled={cards.length < 2}
-            onClick={() => goToStop((activeStopIndex + 1) % cards.length)}
-          >
-            Next
-            <FontAwesomeIcon icon={faChevronRight} />
-          </button>
-          <button
-            className="navigation-button"
-            type="button"
-            disabled={!activeStop || activeStopIndex === cards.length - 1}
-            onClick={() => goToStop(cards.length - 1)}
-          >
-            Last
-            <FontAwesomeIcon icon={faForwardFast} />
-          </button>
-          <button
-            className="navigation-button"
-            type="button"
-            disabled={!activeStop}
-            aria-expanded={Boolean(inlineEditId)}
-            onClick={handleEditActiveStop}
-          >
-            <FontAwesomeIcon icon={inlineEditId ? faCheck : faPen} />
-            {inlineEditId ? "Done" : "Edit"}
-          </button>
-          {/* Like the editing card's "Insert item after", for the current stop. */}
-          <button
-            className="navigation-button"
-            type="button"
-            disabled={!canInsertAfter(activeStop)}
-            aria-expanded={Boolean(activeStop) && insertAfterId === activeStop.id}
-            onClick={() => toggleInsertAfter(activeStop.id)}
-          >
-            <FontAwesomeIcon icon={faPlus} />
-            Insert
-          </button>
-        </div>
-      </section>
+      {renderNavigator("Route navigation")}
 
       {/* With the editor open, the form shows in the editing card instead. */}
       {!inlineEditId && activeStop && insertAfterId === activeStop.id && (
@@ -2175,6 +2252,7 @@ export default function QuestEditor({
       {inlineEditId ? (
         <section className="inline-stop-editor" aria-label="Edit current stop">
           {renderStopCard(activeStopIndex)}
+          {renderNavigator("Route navigation below the editor", true)}
         </section>
       ) : (
       <section className="current-stop-panel" aria-label="Current stop">
@@ -2297,7 +2375,7 @@ export default function QuestEditor({
           <div
             className="route-window"
             ref={listRef}
-            onScroll={(event) => setListScrollTop(event.currentTarget.scrollTop)}
+            onScroll={handleListScroll}
             onFocus={(event) => {
               const cardElement = event.target.closest("[data-card-id]");
               if (cardElement) {
