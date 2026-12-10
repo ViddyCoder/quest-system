@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [Unreleased]
+
+### Added
+
+- The navigator's editing card stays open across reloads. Whether it is open is remembered for
+  each quest, alongside the current stop.
+
 ## [1.4.6] - 2026-12-08
 
 ### Added

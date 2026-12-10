@@ -73,6 +73,18 @@ function readNewestFirst() {
   }
 }
 
+// Quests whose navigator editing card is open, by quest name, so a reload reopens it.
+const INLINE_EDITING_KEY = "quest-system:inline-editing";
+
+function readInlineEditing() {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(INLINE_EDITING_KEY) || "{}");
+    return stored && typeof stored === "object" ? stored : {};
+  } catch {
+    return {};
+  }
+}
+
 function loadActiveStop(quest) {
   const index = readActiveStops()[quest.name];
   return Number.isInteger(index) && index >= 0 && index < quest.cards.length ? index : 0;
@@ -231,7 +243,10 @@ export default function QuestEditor({
   const [newestFirst, setNewestFirst] = useState(() => readNewestFirst()[quest.name] === true);
   const [focusedCardId, setFocusedCardId] = useState("");
   // The navigator's Edit opens the active stop's editing card under the navigation buttons.
-  const [inlineEditing, setInlineEditing] = useState(false);
+  // Remembered per quest, so the card stays open across reloads.
+  const [inlineEditing, setInlineEditing] = useState(
+    () => readInlineEditing()[quest.name] === true && quest.cards.length > 0,
+  );
   const [, setMeasureVersion] = useState(0);
   const listRef = useRef(null);
   const pendingScrollIndexRef = useRef(null);
@@ -1159,6 +1174,21 @@ export default function QuestEditor({
       // Remembering the stop is optional; ignore storage failures.
     }
   }, [quest.name, activeStopIndex]);
+
+  // Remember whether the navigator's editing card is open.
+  useEffect(() => {
+    try {
+      const stored = readInlineEditing();
+      if (inlineEditing) {
+        stored[quest.name] = true;
+      } else {
+        delete stored[quest.name];
+      }
+      window.localStorage.setItem(INLINE_EDITING_KEY, JSON.stringify(stored));
+    } catch {
+      // Remembering the editor is optional; ignore storage failures.
+    }
+  }, [quest.name, inlineEditing]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const searchResults = normalizedQuery
