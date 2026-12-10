@@ -178,7 +178,7 @@ const TASKS = {
       !item || !nextItem || !setting ? "Current item, next item, and setting are required" : "",
     request: ({ item, nextItem, setting }) => ({
       system:
-        "Write a two-sentence lock-and-key puzzle premise, in the style of an adventure-game objective hint. Sentence 1 names a setting, a goal (itemA), and an obstacle that can be cleared by itemB. Sentence 2 starts with 'You need' and names itemB, says what it does that matters here, and says what it will do to get past the obstacle. Use second person and present tense. " +
+        "Write a two-sentence lock-and-key puzzle premise, in the style of an adventure-game objective hint. Sentence 1 names a setting, a goal (itemA), and an obstacle that can be cleared by itemB. Sentence 2 starts with 'You need' and names itemB and says what it will do to get past the obstacle. Use second person and present tense. Avoid adjectives. " +
         "Reply under 30 words in total. " +
         "The more ridiculous the situation is, the better: itemA is available but due to arbitrary preferences, it must be changed or conveyed with itemB. itemA is guarded by someone who makes unreasonable demands for itemB. itemA is blocked by a task that requires itemB to complete. itemA demands itemB to be used in a specific way.",
       user: `itemA: ${item}\nitemB: ${nextItem}\nSetting: ${setting}`,
@@ -189,6 +189,25 @@ const TASKS = {
       return blocker && { blocker };
     },
     failure: "The model did not return a blocker. Try generating it again.",
+  },
+
+  // Refine: copy-edits a blocker for clarity, readability, cadence and vocabulary.
+  refine: {
+    validate: ({ text }) =>
+      typeof text !== "string" || !text.trim() ? "Text to refine is required" : "",
+    request: ({ text }) => ({
+      system:
+        "You are a copy editor. Refine the given text, " +
+        "improving clarity, readability, cadence, and vocabulary. Reply with only the corrected text, with no " +
+        "explanation, quotes or formatting. Stay within 30 words.",
+      user: text.trim(),
+      maxTokens: 3000,
+    }),
+    parse: (reply) => {
+      const blocker = getBlocker(reply);
+      return blocker && { blocker };
+    },
+    failure: "The model did not return the refined text. Try refining it again.",
   },
 
   layout: {

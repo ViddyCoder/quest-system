@@ -7,6 +7,19 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.4.8] - 2026-12-09
+
+### Added
+
+- A Refine button next to Generate Blocker. It copy-edits the current blocker for clarity,
+  readability, cadence and vocabulary, keeping it within 30 words. Undo puts back the text it
+  replaced.
+
+### Changed
+
+- Generate Blocker's prompt is tighter: the second sentence only names the next item and says
+  how it gets past the obstacle, and the model is asked to avoid adjectives.
+
 ## [1.4.7] - 2026-12-09
 
 ### Added

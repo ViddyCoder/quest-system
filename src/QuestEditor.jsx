@@ -762,16 +762,19 @@ export default function QuestEditor({
 
   // The current blocker stays in place while generating; it is replaced only by a new one,
   // and kept if the request fails.
-  async function handleGenerateBlocker(card, nextCard) {
-    updateCard(card.id, { blockerLoading: true, blockerError: "" });
+  // Refine instead sends the current blocker to be copy-edited.
+  async function handleGenerateBlocker(card, nextCard, refine = false) {
+    updateCard(card.id, { blockerLoading: true, blockerRefining: refine, blockerError: "" });
 
     try {
       // Stops with foreign items are sent as compound items.
-      const { blocker } = await requestTask("blocker", {
-        item: compoundItem(card, itemsById),
-        nextItem: compoundItem(nextCard, itemsById),
-        setting: card.setting,
-      });
+      const { blocker } = refine
+        ? await requestTask("refine", { text: card.blocker })
+        : await requestTask("blocker", {
+            item: compoundItem(card, itemsById),
+            nextItem: compoundItem(nextCard, itemsById),
+            setting: card.setting,
+          });
 
       if (!blocker) {
         throw new Error("The model did not return a blocker.");
@@ -785,6 +788,7 @@ export default function QuestEditor({
                 ...currentCard,
                 blocker,
                 blockerLoading: false,
+                blockerRefining: false,
                 blockerUndo: currentCard.blocker,
               }
             : currentCard,
@@ -793,6 +797,7 @@ export default function QuestEditor({
     } catch (error) {
       updateCard(card.id, {
         blockerLoading: false,
+        blockerRefining: false,
         blockerError: error.message,
       });
     }
@@ -1751,7 +1756,7 @@ export default function QuestEditor({
                 }
                 onClick={() => handleGenerateBlocker(card, nextCard)}
               >
-                {card.blockerLoading ? (
+                {card.blockerLoading && !card.blockerRefining ? (
                   <>
                     <span className="spinner" aria-hidden="true" />
                     Generating blocker…
@@ -1760,6 +1765,33 @@ export default function QuestEditor({
                   <>
                     <FontAwesomeIcon icon={faWandMagicSparkles} />
                     {card.blocker ? "Regenerate blocker" : "Generate Blocker"}
+                  </>
+                )}
+              </button>
+            )}
+            {/* Copy-edits the blocker already written. */}
+            {llmAvailable && (
+              <button
+                className="blocker-button"
+                type="button"
+                title="Copy-edit this blocker for clarity, readability, cadence and vocabulary"
+                disabled={
+                  !card.blocker.trim() ||
+                  card.blockerLoading ||
+                  layoutLoading ||
+                  Boolean(insertAfterId)
+                }
+                onClick={() => handleGenerateBlocker(card, nextCard, true)}
+              >
+                {card.blockerLoading && card.blockerRefining ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Refining&hellip;
+                  </>
+                ) : (
+                  <>
+                    <FontAwesomeIcon icon={faWandMagicSparkles} />
+                    Refine
                   </>
                 )}
               </button>
