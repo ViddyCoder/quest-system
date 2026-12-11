@@ -10,6 +10,7 @@ import {
   faCopy,
   faChevronLeft,
   faChevronRight,
+  faLightbulb,
   faMagnifyingGlass,
   faPen,
   faPlus,
@@ -150,6 +151,10 @@ export function toCards(stops) {
       blocker: stop.blocker || "",
       blockerLoading: false,
       blockerError: "",
+      // A hint for generating this stop's blocker, kept in memory only (not saved). It is sent
+      // while the hint field is open (blockerHintOpen) and has text.
+      blockerHint: "",
+      blockerHintOpen: false,
       itemLoading: false,
       itemError: "",
       itemChoices: [], // suggested items waiting for the user to pick one
@@ -796,6 +801,7 @@ export default function QuestEditor({
             nextItem: compoundItem(nextCard, itemsById),
             setting: card.setting,
             prompt: blockerPrompt,
+            hint: card.blockerHintOpen ? card.blockerHint : "",
           });
 
       if (!blocker) {
@@ -1787,6 +1793,7 @@ export default function QuestEditor({
                   <>
                     <FontAwesomeIcon icon={faWandMagicSparkles} />
                     {card.blocker ? "Regenerate blocker" : "Generate Blocker"}
+                    {card.blockerHintOpen && card.blockerHint.trim() && " with hint"}
                   </>
                 )}
               </button>
@@ -1818,6 +1825,21 @@ export default function QuestEditor({
                 )}
               </button>
             )}
+            {/* Opens this stop's hint field; while open with text, generating follows the hint. */}
+            {llmAvailable && (
+              <button
+                className={`secondary-button blocker-undo-button${
+                  card.blockerHintOpen && card.blockerHint.trim() ? " is-active" : ""
+                }`}
+                type="button"
+                aria-expanded={card.blockerHintOpen}
+                title="Give a hint that the generated blocker should follow"
+                onClick={() => updateCard(card.id, { blockerHintOpen: !card.blockerHintOpen })}
+              >
+                <FontAwesomeIcon icon={faLightbulb} />
+                Hint
+              </button>
+            )}
             {/* Opens the blocker prompt, shared by every quest (the file's # Settings). */}
             {llmAvailable && (
               <button
@@ -1847,6 +1869,41 @@ export default function QuestEditor({
               </button>
             )}
             </div>
+            {llmAvailable && card.blockerHintOpen && (
+              <div className="blocker-prompt">
+                <label htmlFor={`blocker-hint-${card.id}`}>
+                  HINT <small>(the generated blocker follows it closely; not saved)</small>
+                </label>
+                <AutoGrowTextarea
+                  id={`blocker-hint-${card.id}`}
+                  autoComplete="off"
+                  className="blocker-prompt-editor"
+                  value={card.blockerHint}
+                  onChange={(event) => updateCard(card.id, { blockerHint: event.target.value })}
+                  placeholder="e.g. A grumpy lighthouse keeper won't hand it over until it's polished"
+                  rows={2}
+                />
+                <div className="blocker-prompt-actions">
+                  <button
+                    className="secondary-button blocker-undo-button"
+                    type="button"
+                    disabled={!card.blockerHint}
+                    onClick={() => updateCard(card.id, { blockerHint: "" })}
+                  >
+                    <FontAwesomeIcon icon={faXmark} />
+                    Clear
+                  </button>
+                  <button
+                    className="secondary-button blocker-undo-button"
+                    type="button"
+                    onClick={() => updateCard(card.id, { blockerHintOpen: false })}
+                  >
+                    <FontAwesomeIcon icon={faXmark} />
+                    Close (stop using hint)
+                  </button>
+                </div>
+              </div>
+            )}
             {llmAvailable && promptOpen && (
               <div className="blocker-prompt">
                 <label htmlFor={`blocker-prompt-${card.id}`}>

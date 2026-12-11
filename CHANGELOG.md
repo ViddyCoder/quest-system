@@ -16,6 +16,9 @@ with `npm version <x.y.z> --no-git-tag-version` and add a matching section below
   blockers are written by editing quest.md. It can span several lines and paragraphs.
 - A Prompt button next to Refine opens the blocker prompt for editing in the app, with a
   "Reset to default" button. The prompt is shared by every quest and saved in `# Settings`.
+- A Hint button next to Refine opens a hint field for the stop. While it is open and has
+  text, generating a blocker follows the hint closely, overriding the prompt where they
+  conflict. Hints are kept only until the page is reloaded.
 - Saving adds the `# Settings` section, with the default blocker prompt, to a quest file that
   doesn't have one, including a synced file that is otherwise up to date.
 

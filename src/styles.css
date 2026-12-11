@@ -2011,7 +2011,14 @@ h1 {
   padding: 0 12px;
 }
 
-/* The blocker prompt editor, opened by the Prompt button. */
+/* The Hint button while a hint is in use. */
+.blocker-undo-button.is-active {
+  border-color: #526844;
+  color: white;
+  background: #526844;
+}
+
+/* The blocker prompt and hint editors, opened by the Prompt and Hint buttons. */
 .blocker-prompt {
   margin-top: 10px;
   padding: 10px 12px;

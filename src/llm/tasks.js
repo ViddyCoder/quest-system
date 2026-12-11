@@ -137,6 +137,13 @@ export const DEFAULT_BLOCKER_PROMPT =
   "Reply under 30 words in total. " +
   "The more ridiculous the situation is, the better: itemA is available but due to arbitrary preferences, it must be changed or conveyed with itemB. itemA is guarded by someone who makes unreasonable demands for itemB. itemA is blocked by a task that requires itemB to complete. itemA demands itemB to be used in a specific way.";
 
+// Added to the blocker prompt when the user gives a hint.
+const HINT_INSTRUCTION =
+  "IMPORTANT: The user has given a Hint for this puzzle premise. Build the puzzle premise around the Hint: " +
+  "use its idea, characters, and obstacle as closely as possible. Where the Hint " +
+  "conflicts with the instructions above, follow the Hint. Keep the length limit and reply " +
+  "with only the puzzle premise text.";
+
 const TASKS = {
   item: {
     validate: ({ notes }) =>
@@ -183,12 +190,17 @@ const TASKS = {
     validate: ({ item, nextItem, setting }) =>
       !item || !nextItem || !setting ? "Current item, next item, and setting are required" : "",
     // prompt: the Blocker prompt from the quest file's # Settings section, if any.
-    request: ({ item, nextItem, setting, prompt }) => ({
-      system:
-        (typeof prompt === "string" && prompt.trim()) || DEFAULT_BLOCKER_PROMPT,
-      user: `itemA: ${item}\nitemB: ${nextItem}\nSetting: ${setting}`,
-      maxTokens: 3000,
-    }),
+    // hint: the user's idea for this blocker, which the reply must be built around.
+    request: ({ item, nextItem, setting, prompt, hint }) => {
+      const system = (typeof prompt === "string" && prompt.trim()) || DEFAULT_BLOCKER_PROMPT;
+      const user = `itemA: ${item}\nitemB: ${nextItem}\nSetting: ${setting}`;
+      const userHint = typeof hint === "string" ? hint.trim() : "";
+      return {
+        system: userHint ? `${system}\n\n${HINT_INSTRUCTION}` : system,
+        user: userHint ? `${user}\nHint: ${userHint}` : user,
+        maxTokens: 3000,
+      };
+    },
     parse: (reply) => {
       const blocker = getBlocker(reply);
       return blocker && { blocker };
