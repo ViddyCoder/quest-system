@@ -14,6 +14,7 @@ import {
   faPen,
   faPlus,
   faRotateLeft,
+  faSliders,
   faTrashCan,
   faWandMagicSparkles,
   faXmark,
@@ -36,7 +37,7 @@ import {
 } from "./calendar";
 import { getClaudeModel, subscribeClaude } from "./llm/claude";
 import { requestTask } from "./llm/requestTask";
-import { OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
+import { DEFAULT_APP_SETTINGS, OWN_ITEM, isValidMap, parseParts } from "./questMarkdown";
 import { compoundItem, flattenCards, flattenLinksTo, indexItemsById } from "./foreignItems";
 
 const SNIPPET_RADIUS = 40;
@@ -222,6 +223,7 @@ export default function QuestEditor({
   linkForeignItem,
   updateQuest,
   blockerPrompt,
+  setBlockerPrompt,
 }) {
   const { id: questId, settings, cards } = quest;
   // A Calendar quest labels its stops by day code (e.g. 01.05 for January 5) instead of index, and
@@ -250,6 +252,8 @@ export default function QuestEditor({
   // The foreign item search being typed: one card at a time.
   const [foreignSearch, setForeignSearch] = useState({ cardId: "", text: "", highlight: 0 });
   const [insertAfterId, setInsertAfterId] = useState("");
+  // Whether the blocker prompt editor (opened by the Prompt button) is showing.
+  const [promptOpen, setPromptOpen] = useState(false);
   const [newItemInput, setNewItemInput] = useState("");
   const [activeStopIndex, setActiveStopIndex] = useState(() => loadActiveStop(quest));
   const [listScrollTop, setListScrollTop] = useState(0);
@@ -1814,6 +1818,19 @@ export default function QuestEditor({
                 )}
               </button>
             )}
+            {/* Opens the blocker prompt, shared by every quest (the file's # Settings). */}
+            {llmAvailable && (
+              <button
+                className="secondary-button blocker-undo-button"
+                type="button"
+                aria-expanded={promptOpen}
+                title="Edit the prompt used to generate blockers"
+                onClick={() => setPromptOpen((open) => !open)}
+              >
+                <FontAwesomeIcon icon={faSliders} />
+                Prompt
+              </button>
+            )}
             {card.blockerUndo != null && !card.blockerLoading && (
               <button
                 className="secondary-button blocker-undo-button"
@@ -1830,6 +1847,41 @@ export default function QuestEditor({
               </button>
             )}
             </div>
+            {llmAvailable && promptOpen && (
+              <div className="blocker-prompt">
+                <label htmlFor={`blocker-prompt-${card.id}`}>
+                  BLOCKER PROMPT <small>(used for every quest; saved in # Settings)</small>
+                </label>
+                <AutoGrowTextarea
+                  id={`blocker-prompt-${card.id}`}
+                  autoComplete="off"
+                  className="blocker-prompt-editor"
+                  value={blockerPrompt}
+                  onChange={(event) => setBlockerPrompt(event.target.value)}
+                  placeholder={DEFAULT_APP_SETTINGS.blockerPrompt}
+                  rows={4}
+                />
+                <div className="blocker-prompt-actions">
+                  <button
+                    className="secondary-button blocker-undo-button"
+                    type="button"
+                    disabled={blockerPrompt === DEFAULT_APP_SETTINGS.blockerPrompt}
+                    onClick={() => setBlockerPrompt(DEFAULT_APP_SETTINGS.blockerPrompt)}
+                  >
+                    <FontAwesomeIcon icon={faRotateLeft} />
+                    Reset to default
+                  </button>
+                  <button
+                    className="secondary-button blocker-undo-button"
+                    type="button"
+                    onClick={() => setPromptOpen(false)}
+                  >
+                    <FontAwesomeIcon icon={faXmark} />
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="blocker-result">
               <span>BLOCKER</span>
               <AutoGrowTextarea

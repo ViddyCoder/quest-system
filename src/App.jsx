@@ -1193,6 +1193,9 @@ export default function App() {
           linkForeignItem={linkForeignItem}
           updateQuest={updateQuest}
           blockerPrompt={appSettings.blockerPrompt}
+          setBlockerPrompt={(blockerPrompt) =>
+            setAppSettings((current) => ({ ...current, blockerPrompt }))
+          }
         />
 
         <footer className="quest-danger-zone">
