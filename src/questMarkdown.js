@@ -20,6 +20,13 @@
 // empty otherwise. Foreign: the ids of items from other stops that this stop combines with its
 // own item, in order, with "*" marking where its own item goes (e.g. "*, i-3k9x0q2m7a").
 // Files without the Foreign and Id columns still load: columns are found by their header.
+//
+//   # Settings              (not a quest; "Settings" can't be a quest's name)
+//   ## Prompts
+//   ### Blocker
+//   <the system prompt used to generate blockers>
+//
+// Without a Settings section (or with an empty prompt) the default prompt is used.
 
 import {
   CALENDAR_QUEST_NAME,
@@ -30,6 +37,17 @@ import {
   sortByDate,
   stopLabel,
 } from "./calendar";
+import { DEFAULT_BLOCKER_PROMPT } from "./llm/tasks";
+
+/** The heading of the file's settings section, which is never read as a quest. */
+export const SETTINGS_HEADING = "Settings";
+
+export const DEFAULT_APP_SETTINGS = { blockerPrompt: DEFAULT_BLOCKER_PROMPT };
+
+/** Whether a quest name is reserved for the settings section. */
+export function isReservedQuestName(name) {
+  return String(name).trim().toLowerCase() === SETTINGS_HEADING.toLowerCase();
+}
 
 /** Marks the stop's own item in a card's ordered `parts` list; other entries are item ids. */
 export const OWN_ITEM = "*";
@@ -222,29 +240,68 @@ function parseQuestLines(lines, name) {
   };
 }
 
+// The text under "### <name>" inside the settings section's "## <section>", up to the next
+// heading; null when the heading is missing.
+function settingsText(lines, section, name) {
+  const sectionStart = lines.findIndex(
+    (line) => line.trim().toLowerCase() === `## ${section}`.toLowerCase(),
+  );
+  if (sectionStart < 0) {
+    return null;
+  }
+  const rest = lines.slice(sectionStart + 1);
+  const end = rest.findIndex((line) => /^#{1,2}\s/.test(line.trim()));
+  const sectionLines = end < 0 ? rest : rest.slice(0, end);
+
+  const start = sectionLines.findIndex(
+    (line) => line.trim().toLowerCase() === `### ${name}`.toLowerCase(),
+  );
+  if (start < 0) {
+    return null;
+  }
+  const body = sectionLines.slice(start + 1);
+  const bodyEnd = body.findIndex((line) => /^#{1,3}\s/.test(line.trim()));
+  return (bodyEnd < 0 ? body : body.slice(0, bodyEnd)).join("\n").trim();
+}
+
+function parseSettings(lines) {
+  return {
+    blockerPrompt:
+      settingsText(lines, "Prompts", "Blocker") || DEFAULT_APP_SETTINGS.blockerPrompt,
+  };
+}
+
 /**
- * Parses quest Markdown into `[{ name, settings, cards }]`, one entry per quest.
- * Each quest is a `# Name` section holding `## Map` and `## Route`; a file with no
- * `#` heading is read as a single quest. Throws on invalid input.
+ * Parses a quest file into `{ quests, settings }`. Each quest is a `# Name` section holding
+ * `## Map` and `## Route`; a file with no quest heading is read as a single quest. The
+ * `# Settings` section is read into `settings` (see the top of this file). Throws on invalid
+ * input.
  */
-export function parseQuestsMarkdown(markdown) {
+export function parseQuestFile(markdown) {
   const lines = String(markdown).split(/\r?\n/);
   const sections = [];
+  const outside = []; // lines before the first heading
+  let settingsLines = null;
+  let current = null;
 
   for (const line of lines) {
     const heading = line.match(/^#\s+(.+?)\s*$/);
-    if (heading) {
+    if (heading && isReservedQuestName(heading[1])) {
+      settingsLines = settingsLines || [];
+      current = settingsLines;
+    } else if (heading) {
       sections.push({ name: heading[1], lines: [] });
-    } else if (sections.length > 0) {
-      sections.at(-1).lines.push(line);
+      current = sections.at(-1).lines;
+    } else {
+      (current || outside).push(line);
     }
   }
 
   if (sections.length === 0) {
-    sections.push({ name: "Quest 1", lines });
+    sections.push({ name: "Quest 1", lines: outside });
   }
 
-  return sections.map((section) => {
+  const quests = sections.map((section) => {
     try {
       return { name: section.name, ...parseQuestLines(section.lines, section.name) };
     } catch (error) {
@@ -253,6 +310,13 @@ export function parseQuestsMarkdown(markdown) {
       );
     }
   });
+
+  // hasSettings: whether the file has a # Settings section (saving adds one when it doesn't).
+  return {
+    quests,
+    settings: parseSettings(settingsLines || []),
+    hasSettings: settingsLines !== null,
+  };
 }
 
 // The Foreign cell: empty unless the stop links items from other stops.
@@ -300,12 +364,27 @@ function serializeQuest({ name, type, description, mapSetting, settings, cards }
   ].join("\n");
 }
 
-/** The quests' content without the `Saved:` timestamp, for comparing two copies. */
-export function serializeQuestsBody(quests) {
-  return quests.map(serializeQuest).join("\n");
+function serializeSettings(settings = DEFAULT_APP_SETTINGS) {
+  const blockerPrompt = settings.blockerPrompt?.trim() || DEFAULT_APP_SETTINGS.blockerPrompt;
+  return [
+    `# ${SETTINGS_HEADING}`,
+    "",
+    "## Prompts",
+    "",
+    "### Blocker",
+    "",
+    blockerPrompt,
+    "",
+  ].join("\n");
 }
 
-/** Serializes every quest (its map and route) into one Markdown file. */
-export function serializeQuestsMarkdown(quests) {
-  return [`Saved: ${new Date().toISOString()}`, "", serializeQuestsBody(quests)].join("\n");
+/** The file's content without the `Saved:` timestamp, for comparing two copies. */
+export function serializeQuestsBody(quests, settings) {
+  return [...quests.map(serializeQuest), serializeSettings(settings)].join("\n");
+}
+
+/** Serializes every quest (its map and route) and the settings into one Markdown file. */
+export function serializeQuestsMarkdown(quests, settings) {
+  const body = serializeQuestsBody(quests, settings);
+  return [`Saved: ${new Date().toISOString()}`, "", body].join("\n");
 }

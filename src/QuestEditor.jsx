@@ -221,6 +221,7 @@ export default function QuestEditor({
   allQuests,
   linkForeignItem,
   updateQuest,
+  blockerPrompt,
 }) {
   const { id: questId, settings, cards } = quest;
   // A Calendar quest labels its stops by day code (e.g. 01.05 for January 5) instead of index, and
@@ -790,6 +791,7 @@ export default function QuestEditor({
             item: compoundItem(card, itemsById),
             nextItem: compoundItem(nextCard, itemsById),
             setting: card.setting,
+            prompt: blockerPrompt,
           });
 
       if (!blocker) {

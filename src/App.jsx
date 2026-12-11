@@ -20,8 +20,11 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import defaultQuestMarkdown from "../sample-quest.md?raw";
 import {
+  DEFAULT_APP_SETTINGS,
+  SETTINGS_HEADING,
+  isReservedQuestName,
   isValidMap,
-  parseQuestsMarkdown,
+  parseQuestFile,
   serializeQuestsBody,
   serializeQuestsMarkdown,
 } from "./questMarkdown";
@@ -95,7 +98,7 @@ function toQuest({
 }
 
 function getDefaultSettings() {
-  return parseQuestsMarkdown(defaultQuestMarkdown)[0].settings;
+  return parseQuestFile(defaultQuestMarkdown).quests[0].settings;
 }
 
 // Parsed quests as loaded into the app, with Events stops linked to their Calendar days (for
@@ -111,7 +114,8 @@ function loadInitialQuests() {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      return { quests: toLoadedQuests(parseQuestsMarkdown(stored)), error: "" };
+      const { quests, settings } = parseQuestFile(stored);
+      return { quests: toLoadedQuests(quests), settings, error: "" };
     }
   } catch (error) {
     storedError = error.message;
@@ -120,6 +124,7 @@ function loadInitialQuests() {
   try {
     return {
       quests: [toQuest({ name: "Quest 1", settings: getDefaultSettings(), cards: [] })],
+      settings: DEFAULT_APP_SETTINGS,
       error: storedError
         ? `The quest stored in this browser could not be read (${storedError}). Started from the default map.`
         : "",
@@ -127,24 +132,26 @@ function loadInitialQuests() {
   } catch (error) {
     return {
       quests: [toQuest({ name: "Quest 1", settings: [], cards: [] })],
+      settings: DEFAULT_APP_SETTINGS,
       error: `Could not load the default map from sample-quest.md: ${error.message}`,
     };
   }
 }
   
 function isNameTaken(quests, name, exceptId) {
-  return quests.some(
+  return isReservedQuestName(name) || quests.some(
     (quest) => quest.id !== exceptId && quest.name.toLowerCase() === name.toLowerCase(),
   );
 }
 
-// Hash of the quests as the file would hold them. Writing and re-reading Markdown trims each
+// Hash of the quests and settings as the file would hold them. Writing and re-reading Markdown trims each
 // field, so the browser's copy is compared after the same round trip; otherwise a stray space
 // would make an unchanged quest look edited and lead to "which version?" prompts.
-function questsHash(quests) {
-  const body = serializeQuestsBody(quests);
+function questsHash(quests, settings) {
+  const body = serializeQuestsBody(quests, settings);
   try {
-    return hashText(serializeQuestsBody(parseQuestsMarkdown(body)));
+    const parsed = parseQuestFile(body);
+    return hashText(serializeQuestsBody(parsed.quests, parsed.settings));
   } catch {
     return hashText(body);
   }
@@ -184,6 +191,8 @@ function isQuestBusy(quest) {
 export default function App() {
   const [initial] = useState(loadInitialQuests);
   const [quests, setQuests] = useState(initial.quests);
+  // The quest file's # Settings section (prompts); edited in the file, kept on every save.
+  const [appSettings, setAppSettings] = useState(initial.settings);
   const [activeQuestId, setActiveQuestId] = useState(() => loadActiveQuestId(initial.quests));
   const [mapError, setMapError] = useState(initial.error);
   const [storageError, setStorageError] = useState("");
@@ -215,8 +224,9 @@ export default function App() {
   const syncHandleRef = useRef(null);
   const syncingRef = useRef(false);
   const syncAgainRef = useRef(false);
-  const conflictQuestsRef = useRef(null); // the file's quests while a conflict awaits a choice
+  const conflictQuestsRef = useRef(null); // the file's { quests, settings } while a conflict awaits a choice
   const questsRef = useRef(quests);
+  const appSettingsRef = useRef(appSettings);
   const anyBusyRef = useRef(false);
   const activeNameRef = useRef("");
 
@@ -224,6 +234,7 @@ export default function App() {
   const allMapsValid = quests.every((quest) => isValidMap(quest.settings));
   const anyBusy = quests.some(isQuestBusy);
   questsRef.current = quests;
+  appSettingsRef.current = appSettings;
   anyBusyRef.current = anyBusy;
   activeNameRef.current = activeQuest.name;
 
@@ -243,17 +254,18 @@ export default function App() {
     }
 
     try {
-      window.localStorage.setItem(STORAGE_KEY, serializeQuestsMarkdown(quests));
+      window.localStorage.setItem(STORAGE_KEY, serializeQuestsMarkdown(quests, appSettings));
       setStorageError("");
     } catch (error) {
       setStorageError(`Changes could not be saved in this browser: ${error.message}`);
     }
-  }, [quests, allMapsValid]);
+  }, [quests, appSettings, allMapsValid]);
 
-  // Replaces the quests with the file's, staying on the same tab when it still exists.
-  function applyFileQuests(fileQuests) {
+  // Replaces the quests and settings with the file's, staying on the same tab when it still exists.
+  function applyFileQuests({ quests: fileQuests, settings }) {
     const loaded = toLoadedQuests(fileQuests);
     setQuests(loaded);
+    setAppSettings(settings);
     setActiveQuestId(
       (loaded.find((quest) => quest.name === activeNameRef.current) || loaded[0]).id,
     );
@@ -284,14 +296,19 @@ export default function App() {
       }
 
       const text = await readFile(handle);
-      const fileQuests = text.trim() ? parseQuestsMarkdown(text) : null;
-      const fileHash = fileQuests ? questsHash(fileQuests) : null;
+      const fileQuests = text.trim() ? parseQuestFile(text) : null;
+      const fileHash = fileQuests ? questsHash(fileQuests.quests, fileQuests.settings) : null;
       const local = questsRef.current;
-      const localHash = questsHash(local);
+      const localHash = questsHash(local, appSettingsRef.current);
       const syncedHash = getSyncedHash();
       conflictQuestsRef.current = null;
 
       if (fileHash === localHash) {
+        // Same content, but a file without a # Settings section gets one (with the default
+        // blocker prompt) written in.
+        if (!fileQuests.hasSettings && local.every((quest) => isValidMap(quest.settings))) {
+          await writeFile(handle, serializeQuestsMarkdown(local, appSettingsRef.current));
+        }
         setSyncedHash(localHash);
         setSyncStatus({ kind: "synced", text: `Up to date · ${timeNow()}` });
       } else if (!fileQuests || fileHash === syncedHash) {
@@ -299,7 +316,7 @@ export default function App() {
         if (!local.every((quest) => isValidMap(quest.settings))) {
           return;
         }
-        await writeFile(handle, serializeQuestsMarkdown(local));
+        await writeFile(handle, serializeQuestsMarkdown(local, appSettingsRef.current));
         setSyncedHash(localHash);
         setSyncStatus({ kind: "synced", text: `Saved · ${timeNow()}` });
       } else if (localHash === syncedHash) {
@@ -379,14 +396,15 @@ export default function App() {
   function keepBrowserVersion() {
     // Treat the file as unchanged so this browser's quests are written over it.
     if (conflictQuestsRef.current) {
-      setSyncedHash(questsHash(conflictQuestsRef.current));
+      const { quests: fileQuests, settings } = conflictQuestsRef.current;
+      setSyncedHash(questsHash(fileQuests, settings));
     }
     syncWithFile(syncHandle);
   }
 
   function takeFileVersion() {
     // Treat this browser as unchanged so the file's quests are loaded.
-    setSyncedHash(questsHash(questsRef.current));
+    setSyncedHash(questsHash(questsRef.current, appSettingsRef.current));
     syncWithFile(syncHandle);
   }
 
@@ -412,7 +430,7 @@ export default function App() {
     return () => clearTimeout(timer);
     // syncWithFile reads the latest quests through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quests, syncHandle, syncStatus.kind]);
+  }, [quests, appSettings, syncHandle, syncStatus.kind]);
 
   // Pick up changes from other devices when returning to the app.
   useEffect(() => {
@@ -573,6 +591,10 @@ export default function App() {
       return;
     }
 
+    if (isReservedQuestName(name)) {
+      setTabEditError(`"${SETTINGS_HEADING}" is reserved for the quest file's settings.`);
+      return;
+    }
     if (isNameTaken(quests, name, quest.id)) {
       setTabEditError(`A quest named "${name}" already exists.`);
       return;
@@ -586,7 +608,7 @@ export default function App() {
     setFileMessage("");
     setFileError("");
 
-    const markdown = serializeQuestsMarkdown(quests);
+    const markdown = serializeQuestsMarkdown(quests, appSettings);
     const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
     const link = document.createElement("a");
     link.href = url;
@@ -609,8 +631,10 @@ export default function App() {
     setFileError("");
 
     try {
-      const imported = toLoadedQuests(parseQuestsMarkdown(await file.text()));
+      const parsed = parseQuestFile(await file.text());
+      const imported = toLoadedQuests(parsed.quests);
       setQuests(imported);
+      setAppSettings(parsed.settings);
       setActiveQuestId(imported[0].id);
       setMapError("");
       stopRenamingTab();
@@ -1168,6 +1192,7 @@ export default function App() {
           allQuests={quests}
           linkForeignItem={linkForeignItem}
           updateQuest={updateQuest}
+          blockerPrompt={appSettings.blockerPrompt}
         />
 
         <footer className="quest-danger-zone">

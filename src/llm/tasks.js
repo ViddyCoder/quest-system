@@ -131,6 +131,12 @@ function getItems({ content }, count) {
 
 export const ITEM_CHOICES = 5;
 
+// The default system prompt for blockers; a quest file's # Settings section can replace it.
+export const DEFAULT_BLOCKER_PROMPT =
+  "Write a two-sentence lock-and-key puzzle premise, in the style of an adventure-game objective hint. Sentence 1 names a setting, a goal (itemA), and an obstacle that can be cleared by itemB. Sentence 2 starts with 'You need' and names itemB and says what it will do to get past the obstacle. Use second person and present tense. Avoid adjectives. " +
+  "Reply under 30 words in total. " +
+  "The more ridiculous the situation is, the better: itemA is available but due to arbitrary preferences, it must be changed or conveyed with itemB. itemA is guarded by someone who makes unreasonable demands for itemB. itemA is blocked by a task that requires itemB to complete. itemA demands itemB to be used in a specific way.";
+
 const TASKS = {
   item: {
     validate: ({ notes }) =>
@@ -176,11 +182,10 @@ const TASKS = {
   blocker: {
     validate: ({ item, nextItem, setting }) =>
       !item || !nextItem || !setting ? "Current item, next item, and setting are required" : "",
-    request: ({ item, nextItem, setting }) => ({
+    // prompt: the Blocker prompt from the quest file's # Settings section, if any.
+    request: ({ item, nextItem, setting, prompt }) => ({
       system:
-        "Write a two-sentence lock-and-key puzzle premise, in the style of an adventure-game objective hint. Sentence 1 names a setting, a goal (itemA), and an obstacle that can be cleared by itemB. Sentence 2 starts with 'You need' and names itemB and says what it will do to get past the obstacle. Use second person and present tense. Avoid adjectives. " +
-        "Reply under 30 words in total. " +
-        "The more ridiculous the situation is, the better: itemA is available but due to arbitrary preferences, it must be changed or conveyed with itemB. itemA is guarded by someone who makes unreasonable demands for itemB. itemA is blocked by a task that requires itemB to complete. itemA demands itemB to be used in a specific way.",
+        (typeof prompt === "string" && prompt.trim()) || DEFAULT_BLOCKER_PROMPT,
       user: `itemA: ${item}\nitemB: ${nextItem}\nSetting: ${setting}`,
       maxTokens: 3000,
     }),
