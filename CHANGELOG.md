@@ -7,6 +7,21 @@ All notable changes to this project are documented here. The format follows
 The version shown in the app footer comes from `package.json`. To release, bump it
 with `npm version <x.y.z> --no-git-tag-version` and add a matching section below.
 
+## [1.5.0] - 2026-12-10
+
+### Added
+
+- The quest file has a `# Settings` section holding `## Prompts` and `### Blocker`. The text
+  under `### Blocker` is the system prompt used to generate blockers, so you can change how
+  blockers are written by editing quest.md. It can span several lines and paragraphs.
+- Saving adds the `# Settings` section, with the default blocker prompt, to a quest file that
+  doesn't have one, including a synced file that is otherwise up to date.
+
+### Changed
+
+- "Settings" is reserved: a `# Settings` heading is never read as a quest, and a quest can't
+  be renamed to "Settings".
+
 ## [1.4.9] - 2026-12-09
 
 ### Added
